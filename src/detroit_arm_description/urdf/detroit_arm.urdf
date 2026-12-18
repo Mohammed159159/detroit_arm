@@ -105,7 +105,7 @@
     type="continuous">
     <origin
       xyz="0.21251 0.0055393 0.041578"
-      rpy="1.4671 -0.46899 0.87697" />
+      rpy="1.453340259912 0.663362547103 0.757433808164" />
     <parent
       link="base_link" />
     <child
@@ -157,8 +157,8 @@
     name="shoulder_yaw_joint"
     type="continuous">
     <origin
-      xyz="7.7851E-05 -0.00023757 -0.08225"
-      rpy="1.8875 -1.5708 0" />
+      xyz="7.7851e-05 -0.00023757 -0.08225"
+      rpy="-1.570728904790 -1.553828235901 -2.824956392686" />
     <parent
       link="shoulder_roll_motor" />
     <child
@@ -211,7 +211,7 @@
     type="continuous">
     <origin
       xyz="-0.00010241 0.13145 0.00025"
-      rpy="-1.5708 1.1097 -3.1408" />
+      rpy="1.570808624285 1.437503323518 0.000808131592" />
     <parent
       link="roll_part" />
     <child
@@ -264,7 +264,7 @@
     type="continuous">
     <origin
       xyz="0 0.0036988 -0.15465"
-      rpy="1.5708 1.4918 0" />
+      rpy="3.141592502205 1.570796037083 1.570792513645" />
     <parent
       link="shoulder_yaw_motor" />
     <child
@@ -317,7 +317,7 @@
     type="continuous">
     <origin
       xyz="0.061 0 0.0037019"
-      rpy="0 1.5708 0" />
+      rpy="1.570803429841 -1.027300797713 1.570790247253" />
     <parent
       link="wrist_roll_motor" />
     <child
@@ -370,7 +370,7 @@
     type="continuous">
     <origin
       xyz="-0.0025589 -0.0015659 0.184"
-      rpy="-1.5708 0 -1.0216" />
+      rpy="-1.570801943272 -0.857929459993 -1.021595751191" />
     <parent
       link="wrist_pitch_motor" />
     <child
@@ -423,7 +423,7 @@
     type="continuous">
     <origin
       xyz="0.074466 -0.064378 -0.026274"
-      rpy="1.5708 -0.15813 2.4287" />
+      rpy="1.570801296013 -0.752519330054 2.428697182066" />
     <parent
       link="gripper_base" />
     <child
@@ -476,7 +476,7 @@
     type="continuous">
     <origin
       xyz="0.074544 -0.064445 0.024209"
-      rpy="1.5708 0.12646 2.428701" />
+      rpy="1.570801177238 0.720849330054 2.428703738127" />
     <parent
       link="gripper_base" />
     <child
