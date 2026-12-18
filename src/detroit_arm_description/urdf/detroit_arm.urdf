@@ -475,13 +475,17 @@
     name="right_finger_joint"
     type="continuous">
     <origin
-      xyz="0.0078475 0.049869 0"
-      rpy="0 0 -0.28459" />
+      xyz="0.074544 -0.064445 0.024209"
+      rpy="1.5708 0.12646 2.428701" />
     <parent
-      link="left_finger" />
+      link="gripper_base" />
     <child
       link="right_finger" />
     <axis
       xyz="0 0 -1" />
+    <mimic
+      joint="left_finger_joint"
+      multiplier="1"
+      offset="0" />
   </joint>
 </robot>
