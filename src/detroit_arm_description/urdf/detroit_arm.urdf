@@ -102,7 +102,7 @@
   </link>
   <joint
     name="shoulder_pitch_joint"
-    type="continuous">
+    type="revolute">
     <origin
       xyz="0.21251 0.0055393 0.041578"
       rpy="1.453340259912 0.663362547103 0.757433808164" />
@@ -112,6 +112,11 @@
       link="shoulder_roll_motor" />
     <axis
       xyz="0 0 1" />
+    <limit
+      lower="-1.571"
+      upper="1.571"
+      effort="20.0"
+      velocity="18.8" />
   </joint>
   <link
     name="roll_part">
@@ -155,7 +160,7 @@
   </link>
   <joint
     name="shoulder_yaw_joint"
-    type="continuous">
+    type="revolute">
     <origin
       xyz="7.7851e-05 -0.00023757 -0.08225"
       rpy="-1.570728904790 -1.553828235901 -2.824956392686" />
@@ -165,6 +170,11 @@
       link="roll_part" />
     <axis
       xyz="0 0 1" />
+    <limit
+      lower="-0.4"
+      upper="2.618"
+      effort="20.0"
+      velocity="18.8" />
   </joint>
   <link
     name="shoulder_yaw_motor">
@@ -208,7 +218,7 @@
   </link>
   <joint
     name="shoulder_roll_joint"
-    type="continuous">
+    type="revolute">
     <origin
       xyz="-0.00010241 0.13145 0.00025"
       rpy="1.570808624285 1.437503323518 0.000808131592" />
@@ -218,6 +228,11 @@
       link="shoulder_yaw_motor" />
     <axis
       xyz="0 0 1" />
+    <limit
+      lower="-1.571"
+      upper="1.571"
+      effort="10.0"
+      velocity="20.9" />
   </joint>
   <link
     name="wrist_roll_motor">
@@ -261,7 +276,7 @@
   </link>
   <joint
     name="elbow_pitch_joint"
-    type="continuous">
+    type="revolute">
     <origin
       xyz="0 0.0036988 -0.15465"
       rpy="3.141592502205 1.570796037083 1.570792513645" />
@@ -271,6 +286,11 @@
       link="wrist_roll_motor" />
     <axis
       xyz="0 0 1" />
+    <limit
+      lower="-0.221"
+      upper="2.156"
+      effort="10.0"
+      velocity="20.9" />
   </joint>
   <link
     name="wrist_pitch_motor">
@@ -314,7 +334,7 @@
   </link>
   <joint
     name="wrist_roll_joint"
-    type="continuous">
+    type="revolute">
     <origin
       xyz="0.061 0 0.0037019"
       rpy="1.570803429841 -1.027300797713 1.570790247253" />
@@ -324,6 +344,11 @@
       link="wrist_pitch_motor" />
     <axis
       xyz="0 0 -1" />
+    <limit
+      lower="-1.571"
+      upper="1.571"
+      effort="1.8"
+      velocity="10.6" />
   </joint>
   <link
     name="gripper_base">
@@ -367,7 +392,7 @@
   </link>
   <joint
     name="wrist_pitch_joint"
-    type="continuous">
+    type="revolute">
     <origin
       xyz="-0.0025589 -0.0015659 0.184"
       rpy="-1.570801943272 -0.857929459993 -1.021595751191" />
@@ -377,6 +402,11 @@
       link="gripper_base" />
     <axis
       xyz="0 0 1" />
+    <limit
+      lower="-2.428"
+      upper="2.156"
+      effort="5.0"
+      velocity="27.2" />
   </joint>
   <link
     name="left_finger">
@@ -420,7 +450,7 @@
   </link>
   <joint
     name="left_finger_joint"
-    type="continuous">
+    type="revolute">
     <origin
       xyz="0.074466 -0.064378 -0.026274"
       rpy="1.570801296013 -0.752519330054 2.428697182066" />
@@ -430,6 +460,11 @@
       link="left_finger" />
     <axis
       xyz="0 0 1" />
+    <limit
+      lower="-0.8"
+      upper="0.05"
+      effort="10.0"
+      velocity="20.9" />
   </joint>
   <link
     name="right_finger">
@@ -473,7 +508,7 @@
   </link>
   <joint
     name="right_finger_joint"
-    type="continuous">
+    type="revolute">
     <origin
       xyz="0.074544 -0.064445 0.024209"
       rpy="1.570801177238 0.720849330054 2.428703738127" />
@@ -483,6 +518,11 @@
       link="right_finger" />
     <axis
       xyz="0 0 -1" />
+    <limit
+      lower="-0.8"
+      upper="0.05"
+      effort="10.0"
+      velocity="20.9" />
     <mimic
       joint="left_finger_joint"
       multiplier="1"
