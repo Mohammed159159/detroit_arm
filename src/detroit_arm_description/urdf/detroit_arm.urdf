@@ -26,7 +26,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://Humanoid_Arm/meshes/base_link.STL" />
+          filename="package://detroit_arm_description/meshes/base_link.STL" />
       </geometry>
       <material
         name="">
@@ -40,7 +40,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://Humanoid_Arm/meshes/base_link.STL" />
+          filename="package://detroit_arm_description/meshes/base_link.STL" />
       </geometry>
     </collision>
   </link>
@@ -66,7 +66,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://Humanoid_Arm/meshes/shoulder_roll_motor.STL" />
+          filename="package://detroit_arm_description/meshes/shoulder_roll_motor.STL" />
       </geometry>
       <material
         name="">
@@ -80,12 +80,12 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://Humanoid_Arm/meshes/shoulder_roll_motor.STL" />
+          filename="package://detroit_arm_description/meshes/shoulder_roll_motor.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="shoulder_pich_joint"
+    name="shoulder_pitch_joint"
     type="continuous">
     <origin
       xyz="0.21251 0.0055393 0.041578"
@@ -119,7 +119,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://Humanoid_Arm/meshes/roll_part.STL" />
+          filename="package://detroit_arm_description/meshes/roll_part.STL" />
       </geometry>
       <material
         name="">
@@ -133,12 +133,12 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://Humanoid_Arm/meshes/roll_part.STL" />
+          filename="package://detroit_arm_description/meshes/roll_part.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="shoulder_roll_joint"
+    name="shoulder_yaw_joint"
     type="continuous">
     <origin
       xyz="7.7851E-05 -0.00023757 -0.08225"
@@ -172,7 +172,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://Humanoid_Arm/meshes/shoulder_yaw_motor.STL" />
+          filename="package://detroit_arm_description/meshes/shoulder_yaw_motor.STL" />
       </geometry>
       <material
         name="">
@@ -186,12 +186,12 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://Humanoid_Arm/meshes/shoulder_yaw_motor.STL" />
+          filename="package://detroit_arm_description/meshes/shoulder_yaw_motor.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="shoulder_yaw_joint"
+    name="shoulder_roll_joint"
     type="continuous">
     <origin
       xyz="-0.00010241 0.13145 0.00025"
@@ -204,7 +204,7 @@
       xyz="0 0 1" />
   </joint>
   <link
-    name="wrest_yaw_motor">
+    name="wrist_roll_motor">
     <inertial>
       <origin
         xyz="0.0565604376430084 -1.56610642689237E-05 -0.00151798016031651"
@@ -225,7 +225,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://Humanoid_Arm/meshes/wrest_yaw_motor.STL" />
+          filename="package://detroit_arm_description/meshes/wrist_roll_motor.STL" />
       </geometry>
       <material
         name="">
@@ -239,12 +239,12 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://Humanoid_Arm/meshes/wrest_yaw_motor.STL" />
+          filename="package://detroit_arm_description/meshes/wrist_roll_motor.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="elpow_joint"
+    name="elbow_pitch_joint"
     type="continuous">
     <origin
       xyz="0 0.0036988 -0.15465"
@@ -252,12 +252,12 @@
     <parent
       link="shoulder_yaw_motor" />
     <child
-      link="wrest_yaw_motor" />
+      link="wrist_roll_motor" />
     <axis
       xyz="0 0 1" />
   </joint>
   <link
-    name="wrest_pich_motor">
+    name="wrist_pitch_motor">
     <inertial>
       <origin
         xyz="-0.00191948860276038 -0.00127042181239687 0.159602744027794"
@@ -278,7 +278,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://Humanoid_Arm/meshes/wrest_pich_motor.STL" />
+          filename="package://detroit_arm_description/meshes/wrist_pitch_motor.STL" />
       </geometry>
       <material
         name="">
@@ -292,25 +292,25 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://Humanoid_Arm/meshes/wrest_pich_motor.STL" />
+          filename="package://detroit_arm_description/meshes/wrist_pitch_motor.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="wrest_yaw_joint"
+    name="wrist_roll_joint"
     type="continuous">
     <origin
       xyz="0.061 0 0.0037019"
       rpy="0 1.5708 0" />
     <parent
-      link="wrest_yaw_motor" />
+      link="wrist_roll_motor" />
     <child
-      link="wrest_pich_motor" />
+      link="wrist_pitch_motor" />
     <axis
       xyz="0 0 -1" />
   </joint>
   <link
-    name="gripepr_base">
+    name="gripper_base">
     <inertial>
       <origin
         xyz="0.0502190632798733 -0.0366629515133728 0.00144450786961475"
@@ -331,7 +331,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://Humanoid_Arm/meshes/gripepr_base.STL" />
+          filename="package://detroit_arm_description/meshes/gripper_base.STL" />
       </geometry>
       <material
         name="">
@@ -345,20 +345,20 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://Humanoid_Arm/meshes/gripepr_base.STL" />
+          filename="package://detroit_arm_description/meshes/gripper_base.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="wrest_pich_joint"
+    name="wrist_pitch_joint"
     type="continuous">
     <origin
       xyz="-0.0025589 -0.0015659 0.184"
       rpy="-1.5708 0 -1.0216" />
     <parent
-      link="wrest_pich_motor" />
+      link="wrist_pitch_motor" />
     <child
-      link="gripepr_base" />
+      link="gripper_base" />
     <axis
       xyz="0 0 1" />
   </joint>
@@ -384,7 +384,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://Humanoid_Arm/meshes/left_finger.STL" />
+          filename="package://detroit_arm_description/meshes/left_finger.STL" />
       </geometry>
       <material
         name="">
@@ -398,7 +398,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://Humanoid_Arm/meshes/left_finger.STL" />
+          filename="package://detroit_arm_description/meshes/left_finger.STL" />
       </geometry>
     </collision>
   </link>
@@ -409,14 +409,14 @@
       xyz="0.074466 -0.064378 -0.026274"
       rpy="1.5708 -0.15813 2.4287" />
     <parent
-      link="gripepr_base" />
+      link="gripper_base" />
     <child
       link="left_finger" />
     <axis
       xyz="0 0 1" />
   </joint>
   <link
-    name="right_finger_mimk">
+    name="right_finger">
     <inertial>
       <origin
         xyz="-0.038661091170529 -0.00351483675600812 0.000232258371292648"
@@ -437,7 +437,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://Humanoid_Arm/meshes/right_finger_mimk.STL" />
+          filename="package://detroit_arm_description/meshes/right_finger.STL" />
       </geometry>
       <material
         name="">
@@ -451,7 +451,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://Humanoid_Arm/meshes/right_finger_mimk.STL" />
+          filename="package://detroit_arm_description/meshes/right_finger.STL" />
       </geometry>
     </collision>
   </link>
@@ -464,7 +464,7 @@
     <parent
       link="left_finger" />
     <child
-      link="right_finger_mimk" />
+      link="right_finger" />
     <axis
       xyz="0 0 -1" />
   </joint>
