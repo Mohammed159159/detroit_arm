@@ -56,7 +56,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://detroit_arm_description/meshes/base_link.STL" />
+          filename="package://detroit_arm_description/meshes/collision/base_link_collision.STL" />
       </geometry>
     </collision>
   </link>
@@ -96,7 +96,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://detroit_arm_description/meshes/shoulder_roll_motor.STL" />
+          filename="package://detroit_arm_description/meshes/collision/shoulder_roll_motor_collision.STL" />
       </geometry>
     </collision>
   </link>
@@ -149,7 +149,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://detroit_arm_description/meshes/roll_part.STL" />
+          filename="package://detroit_arm_description/meshes/collision/roll_part_collision.STL" />
       </geometry>
     </collision>
   </link>
@@ -202,7 +202,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://detroit_arm_description/meshes/shoulder_yaw_motor.STL" />
+          filename="package://detroit_arm_description/meshes/collision/shoulder_yaw_motor_collision.STL" />
       </geometry>
     </collision>
   </link>
@@ -255,7 +255,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://detroit_arm_description/meshes/wrist_roll_motor.STL" />
+          filename="package://detroit_arm_description/meshes/collision/wrist_roll_motor_collision.STL" />
       </geometry>
     </collision>
   </link>
@@ -308,7 +308,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://detroit_arm_description/meshes/wrist_pitch_motor.STL" />
+          filename="package://detroit_arm_description/meshes/collision/wrist_pitch_motor_collision.STL" />
       </geometry>
     </collision>
   </link>
@@ -361,7 +361,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://detroit_arm_description/meshes/gripper_base.STL" />
+          filename="package://detroit_arm_description/meshes/collision/gripper_base_collision.STL" />
       </geometry>
     </collision>
   </link>
@@ -414,7 +414,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://detroit_arm_description/meshes/left_finger.STL" />
+          filename="package://detroit_arm_description/meshes/collision/left_finger_collision.STL" />
       </geometry>
     </collision>
   </link>
@@ -467,7 +467,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://detroit_arm_description/meshes/right_finger.STL" />
+          filename="package://detroit_arm_description/meshes/collision/right_finger_collision.STL" />
       </geometry>
     </collision>
   </link>
