@@ -102,6 +102,23 @@ the URDF before loading the model; no source file is modified.
 
    Link and mesh names keep the CAD part names; only joints follow the
    Roll/Pitch/Yaw naming convention.
+4. Fix CAD link-frame orientation errors **without changing joint frames**.
+   The current case is `roll_part`, which is rotated `Ry(π)` (180° about the
+   link-frame Y-axis) so its lower mounting tab sits on the `+Z` spoked rotor
+   face rather than the `-Z` stator face:
+   * apply the same rotation to the `<visual>` and `<collision>` origins
+     (`xyz="0 0 0"`, `rpy="0 3.14159265359 0"`); both meshes must keep the
+     same transform so they stay mutually aligned;
+   * rotate `<inertial><origin>` by the same matrix (`Ry(π)` maps
+     `(x, y, z) → (-x, y, -z)`) and transform the tensor as `I' = R I R^T`
+     (`Ry(π) = diag(-1, 1, -1)` flips only `ixy` and `iyz`); keep the
+     inertial `rpy="0 0 0"` to avoid parser edge cases;
+   * do **not** edit `<joint>` origins, axes or limits — verify with a
+     Pinocchio comparison that all link-frame placements are unchanged;
+   * because the collision mesh moves in the link frame, re-run
+     `derive_joint_limits.py` and `verify_description.py` afterwards (after
+     the `roll_part` fix the elbow contacts are `-2.817 / +2.829 rad`; all
+     other boundaries and the 4.30 mm random-sample clearance are unchanged).
 
 ### Step 2 — Repair the root link and kinematic tree
 
@@ -257,7 +274,8 @@ Notes:
    touching at zero, and bisects the first contact. Current boundaries:
    * `shoulder_yaw`: `-0.502 rad` (contact with `base_link`); no positive
      contact up to +π.
-   * `elbow_pitch`: `-2.83 / +2.81 rad`; `wrist_pitch`: `-2.98 / +2.98 rad`.
+   * `elbow_pitch`: `-2.817 / +2.829 rad` (`roll_part`/`shoulder_yaw_motor`
+     against `wrist_pitch_motor`); `wrist_pitch`: `-2.98 / +2.98 rad`.
    * fingers (mimic): `-0.83 rad` closing and `+0.50 rad` opening; the next
      finger-to-`wrist_pitch_motor` contact is ≈`+2.32 rad`, after the fingers
      separate again.
@@ -362,6 +380,8 @@ Current state (single arm):
   current range; open centroid separation `≈100.45 mm`.
 * 1,500 random configurations inside the limits: 0 collisions, minimum
   non-adjacent clearance `4.30 mm` (finger–finger).
+* `roll_part` visual/collision/inertial are rotated `Ry(π)` in the link
+  frame (joint frames unchanged); elbow CAD contacts are `-2.817 / +2.829 rad`.
 * `check_urdf` succeeds and the installed URDF matches the source.
 
 Still requires hardware verification:

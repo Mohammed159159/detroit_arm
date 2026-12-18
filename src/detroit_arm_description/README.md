@@ -118,7 +118,7 @@ frame, i.e. relative to the straight-arm / open-gripper zero (negative finger
 | `shoulder_pitch_joint` | -1.571 | 1.571 | 20.0 | 18.8 | soft ±90°; no CAD self-contact in ±π (torso not modelled) |
 | `shoulder_yaw_joint` | -0.400 | 2.618 | 20.0 | 18.8 | CAD contact with `base_link` at -0.502 rad; -0.400 leaves ~7.9 mm. +150° soft stop (no CAD contact to +π) |
 | `shoulder_roll_joint` | -1.571 | 1.571 | 10.0 | 20.9 | soft ±90°; no CAD self-contact in ±π |
-| `elbow_pitch_joint` | -0.221 | 2.156 | 10.0 | 20.9 | RViz limit poses; CAD contact only at -2.83 / +2.81 rad |
+| `elbow_pitch_joint` | -0.221 | 2.156 | 10.0 | 20.9 | RViz limit poses; CAD contact only at -2.82 / +2.83 rad |
 | `wrist_roll_joint` | -1.571 | 1.571 | 1.8 | 10.6 | soft ±90°; no CAD self-contact in ±π |
 | `wrist_pitch_joint` | -2.428 | 2.156 | 5.0 | 27.2 | RViz limit poses; CAD contact only at -2.98 / +2.98 rad |
 | `left_finger_joint` | -0.800 | 0.050 | 10.0 | 20.9 | CAD finger–finger contact at ≈ -0.83 rad (closing) and ≈ +0.50 rad (opening), mimic active; bounds leave ~4.3 mm / ~10.2 mm |
@@ -137,7 +137,7 @@ automated by `scripts/derive_joint_limits.py` (see
 | `shoulder_pitch_joint` | none in ±π | none in ±π | - |
 | `shoulder_yaw_joint` | -0.502 rad (-28.8°) | none in ±π | `base_link` – `shoulder_yaw_motor` |
 | `shoulder_roll_joint` | none in ±π | none in ±π | - |
-| `elbow_pitch_joint` | -2.83 rad (-162°) | +2.81 rad (+161°) | `shoulder_yaw_motor`/`roll_part` – `wrist_pitch_motor` |
+| `elbow_pitch_joint` | -2.82 rad (-161°) | +2.83 rad (+162°) | `roll_part` – `wrist_pitch_motor` (neg); `shoulder_yaw_motor` – `wrist_pitch_motor` (pos) |
 | `wrist_roll_joint` | none in ±π | none in ±π | - |
 | `wrist_pitch_joint` | -2.98 rad (-171°) | +2.98 rad (+171°) | `wrist_pitch_motor` – finger |
 | fingers (mimic) | ≈ -0.83 rad (-48°) | ≈ +0.50 rad (+29°) | finger – finger in both directions; the next `wrist_pitch_motor` contact is ≈ +2.32 rad, only after the fingers separate again |
@@ -394,8 +394,8 @@ relation stays `q_right = q_left`, and at `q = 0` the gripper is open:
   `f-g = 0.000210 deg`, `u-g = 0.000016 deg`.
 * Collision check at new `q = 0` using the decimated collision STLs: no
   non-adjacent link collisions; only the expected adjacent-link CAD overlaps
-  (six coincident pairs plus two small 1.3 mm / 2.6 mm gaps), and the two
-  fingers do not collide.
+  (five coincident pairs plus small 0.46 mm / 1.3 mm / 2.6 mm gaps), and the
+  two fingers do not collide.
 * `urdf/detroit_arm.csv` remains the original CAD-export metadata and does not
   contain the baked offsets; the runtime description is `urdf/detroit_arm.urdf`.
 
@@ -506,6 +506,38 @@ the mimic handled in the hardware interface).
 > Note: the helper scripts live in this package under `scripts/` and resolve
 > package paths themselves; run them from the workspace root or the package
 > directory (see [URDF maintenance workflow](docs/URDF_WORKFLOW.md)).
+
+### Link-frame orientation fix: `roll_part`
+
+The CAD export left the `roll_part` link frame 180° about its local Y-axis
+from the physical part: the lower mounting tab sat on the `-Z` stator face
+instead of the `+Z` spoked rotor face. The fix rotates the link's geometry by
+`Ry(π)` **without touching any joint**:
+
+* `<visual>` and `<collision>` origins: `xyz="0 0 0"`,
+  `rpy="0 3.14159265359 0"` (both meshes use the same transform, so they stay
+  mutually aligned).
+* `<inertial>`: centre of mass rotated by `Ry(π)` — `(x, y, z)` becomes
+  `(-x, y, -z)` — and the tensor transformed as `I' = Ry(π) I Ry(π)^T`, which
+  flips only `ixy` and `iyz` (`ixz`, `ixx`, `iyy`, `izz` unchanged).
+  `<inertial><origin>` stays at `rpy="0 0 0"` to avoid non-zero inertial-RPY
+  quirks in Gazebo/KDL/MuJoCo converters.
+* Because no `<joint>` origin, axis or limit changed, all downstream link
+  frames are identical (Pinocchio link placements match the pre-fix URDF
+  exactly) and the straight-zero metrics are unchanged.
+* The `roll_part` collision mesh moves in the link frame, so the CAD
+  self-contact sweep was re-run. Only the elbow-pitch boundaries moved:
+  `-2.817 rad` (`roll_part` – `wrist_pitch_motor`) and `+2.829 rad`
+  (`shoulder_yaw_motor` – `wrist_pitch_motor`). The `shoulder_yaw` sweep
+  (`-0.502 rad` against `base_link`, no positive contact), all other joint
+  boundaries, and the `verify_description.py --samples 1500` result
+  (0 collisions, 4.30 mm min clearance) are unchanged.
+* `shoulder_yaw_joint` sweeps `-0.4 … 2.618 rad` with ≥ 7.85 mm clearance;
+  positive joint values still move the arm the same way.
+
+Visual check in RViz2: enable both **Visual Enabled** and **Collision Enabled**
+in the `RobotModel` display; `roll_part` should sit flush on the spoked rotor
+face with its upper collar concentric with `shoulder_yaw_motor`.
 
 ### Collision meshes
 

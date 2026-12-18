@@ -121,23 +121,25 @@
   <link
     name="roll_part">
     <inertial>
+      <!-- Rotated by Ry(pi) in link frame: (x, y, z) -> (-x, y, -z);
+           ixy and iyz flip sign; keeping rpy="0 0 0" avoids parser edge cases. -->
       <origin
-        xyz="-2.44964326376745E-05 0.0317008688347389 -0.0228968524482608"
+        xyz="2.44964326376745E-05 0.0317008688347389 0.0228968524482608"
         rpy="0 0 0" />
       <mass
         value="0.0948200213896919" />
       <inertia
         ixx="0.000112212026088947"
-        ixy="4.00883562792426E-08"
+        ixy="-4.00883562792426E-08"
         ixz="1.9152272717931E-08"
         iyy="6.08451441754114E-05"
-        iyz="-2.45040957256338E-05"
+        iyz="2.45040957256338E-05"
         izz="0.000116399945538838" />
     </inertial>
     <visual>
       <origin
         xyz="0 0 0"
-        rpy="0 0 0" />
+        rpy="0 3.14159265359 0" />
       <geometry>
         <mesh
           filename="package://detroit_arm_description/meshes/roll_part.STL" />
@@ -151,7 +153,7 @@
     <collision>
       <origin
         xyz="0 0 0"
-        rpy="0 0 0" />
+        rpy="0 3.14159265359 0" />
       <geometry>
         <mesh
           filename="package://detroit_arm_description/meshes/collision/roll_part_collision.STL" />
