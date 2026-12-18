@@ -1,0 +1,11 @@
+# Joint names of detroit_arm_description, in kinematic-chain order.
+# Consumed by ros2_control / MoveIt 2 controller configuration later on.
+controller_joint_names:
+  - shoulder_pitch_joint
+  - shoulder_yaw_joint
+  - shoulder_roll_joint
+  - elbow_pitch_joint
+  - wrist_roll_joint
+  - wrist_pitch_joint
+  - left_finger_joint
+  - right_finger_joint

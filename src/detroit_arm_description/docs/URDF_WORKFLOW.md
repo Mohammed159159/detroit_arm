@@ -1,0 +1,391 @@
+# URDF maintenance workflow — `detroit_arm_description`
+
+This document records how the current single-arm description was produced and
+verified, so the same process can be repeated after a CAD, mesh or URDF change.
+The authoritative runtime description is `urdf/detroit_arm.urdf`;
+`urdf/detroit_arm.csv` is SolidWorks export metadata and is **not** loaded at
+runtime.
+
+For the detailed results and derivations, see the main
+[`README.md`](../README.md). This file is the repeatable procedure and the
+script reference.
+
+---
+
+## 1. Scope and conventions
+
+* One 6-DoF arm plus a two-finger gripper, rooted at a massless `torso_base`.
+* All eight movable joints are `type="revolute"` with explicit
+  `<limit lower upper effort velocity>`.
+* `q = 0` means **straight arm + open gripper**. This is a URDF convention;
+  physical encoder zero/homing is still a hardware-calibration task.
+* Joint names follow the Roll / Pitch / Yaw convention (tool-axis based); link
+  and mesh names retain the CAD names. See the README section
+  *“Joint naming convention (Roll / Pitch / Yaw)”*.
+* Position limits combine **CAD self-contact geometry** with chosen working
+  ranges. They are **not** measured mechanical hard stops. The three ±90°
+  ranges and the finger bounds are deliberately marked as soft/provisional
+  until checked on hardware.
+
+Before changing the description, keep a copy of the current URDF and README so
+you can compare forward kinematics and collision behaviour:
+
+```bash
+cp src/detroit_arm_description/urdf/detroit_arm.urdf /tmp/detroit_arm_before.urdf
+cp src/detroit_arm_description/README.md /tmp/detroit_arm_README_before.md
+```
+
+---
+
+## 2. Environment
+
+Target: **Ubuntu 22.04 LTS + ROS 2 Humble**.
+
+```bash
+source /opt/ros/humble/setup.bash
+cd /home/mohany/Projects/gp/arm      # workspace root (contains src/)
+```
+
+Install dependencies with the workspace script:
+
+```bash
+bash scripts/install_dependencies.sh --check
+bash scripts/install_dependencies.sh
+```
+
+The verification scripts need `numpy` and `pinocchio`; the collision-mesh
+generator needs `vtk` (`python3-vtk9`). `check_urdf` comes from
+`ros-humble-urdf`. The scripts resolve the package directory from their own
+location, so they can be run from the workspace root or the package directory.
+
+Pinocchio does not resolve `package://detroit_arm_description/...` URIs. The
+shared helper rewrites them to an absolute `file://` URI in a temporary copy of
+the URDF before loading the model; no source file is modified.
+
+---
+
+## 3. Scripts in this package
+
+| Script | Purpose | Main requirements |
+| :-- | :-- | :-- |
+| `scripts/urdf_common.py` | Shared URDF parser, Pinocchio model/geometry context, straight-axis metrics, finger geometry, collision helpers. | `numpy`, `pinocchio` |
+| `scripts/verify_description.py` | `check_urdf`, root/limit checks, straight-zero, mimic finger, collision at zero, random sampling inside limits. | `numpy`, `pinocchio` |
+| `scripts/derive_joint_limits.py` | Sweeps every non-mimic joint against the collision meshes and reports first CAD contact in each direction. | `numpy`, `pinocchio` |
+| `scripts/solve_straight_zero.py` | Solves the straight pose and prints the `theta_i` offsets and new joint-origin `rpy` values for a zero rebase. | `numpy`, `pinocchio` |
+| `scripts/generate_collision_meshes.py` | Rebuilds `meshes/collision/*.STL` from the visual STLs with VTK quadric decimation. | `vtk` (`python3-vtk9`) |
+| `scripts/install_dependencies.sh` (workspace root) | Installs ROS 2 Humble / Python dependencies and optionally configures CycloneDDS. | apt / sudo |
+
+---
+
+## 4. Repeatable workflow
+
+### Step 1 — Import and clean the CAD export
+
+1. Export the arm and gripper from SolidWorks with the URDF exporter. Keep the
+   detailed visual STLs under `meshes/` and the exporter CSV under `urdf/`.
+2. Keep the **single-arm** scope until the arm is confirmed in RViz/MoveIt.
+3. Fix exporter naming errors consistently in the URDF, the CSV and
+   `config/joint_names_detroit_arm.yaml`. The important semantic fixes are:
+   * `shoulder_pich_joint` → `shoulder_pitch_joint`
+   * J2 `shoulder_roll_joint` → `shoulder_yaw_joint` (it rotates about the tool
+     `f1`/x axis)
+   * J3 `shoulder_yaw_joint` → `shoulder_roll_joint` (it rotates about the
+     upper-arm `f3`/z axis)
+   * `elpow_joint` → `elbow_pitch_joint`
+   * `wrest_yaw_joint` → `wrist_roll_joint` (the axis is anti-parallel to the
+     forearm long axis; it is a roll)
+   * `wrest_pich_joint` → `wrist_pitch_joint`
+   * `wrest_yaw_motor` → `wrist_roll_motor`
+   * `wrest_pich_motor` → `wrist_pitch_motor`
+   * `gripepr_base` → `gripper_base`
+   * `right_finger_mimk` → `right_finger`
+
+   Link and mesh names keep the CAD part names; only joints follow the
+   Roll/Pitch/Yaw naming convention.
+
+### Step 2 — Repair the root link and kinematic tree
+
+KDL (MoveIt's default IK plugin) rejects a root link with inertia. The current
+tree uses a **massless `torso_base` root** and a fixed `torso_base_joint` to
+`base_link`:
+
+```xml
+<link name="torso_base" />
+<joint name="torso_base_joint" type="fixed">
+  <origin xyz="0 0 0" rpy="0 0 0" />
+  <parent link="torso_base" />
+  <child link="base_link" />
+</joint>
+```
+
+The identity mount is temporary: when the torso CAD is available, put the real
+torso shoulder-mount transform on `torso_base_joint`. The mirrored second arm
+will later reuse the same arm URDF with a mirrored mount transform, so
+`base_link` coordinates remain untouched.
+
+### Step 3 — Repair the mimic finger
+
+The SolidWorks export chained the right finger under `left_finger`. That is
+wrong for a mimic: the right finger would orbit the left pivot and receive the
+parent rotation as well as its own mimic rotation.
+
+1. Re-parent `right_finger_joint` to **`gripper_base`**.
+2. Keep the joint origin that reproduces the same zero-pose geometry.
+3. Add the mimic relation:
+   ```xml
+   <mimic joint="left_finger_joint" multiplier="1" offset="0"/>
+   ```
+   The two finger axes are anti-parallel in `gripper_base`, so multiplier `1`
+   gives symmetric motion. Multiplier `-1` is asymmetric (the verification
+   script reports ~56.7 mm mirror error over the current range versus ~0.6 mm
+   for `+1`).
+4. `q = 0` is the open pose. Negative `q` closes; positive `q` opens further
+   until the CAD finger–finger contact at about `+0.50 rad`.
+
+Only the non-mimic joint should be commanded later (or both with the mimic
+handled explicitly in the hardware interface).
+
+### Step 4 — Rebase the URDF to the straight-zero pose
+
+The straight reference requires the upper-arm axis `u`, forearm axis `f` and
+gripper approach axis `g` to be collinear:
+
+```text
+u(q) = -R_shoulder_yaw_motor(q) · [0, 0, 1]   # upper-arm outward axis
+f(q) =  R_wrist_pitch_motor(q)   · [0, 0, 1]   # forearm outward axis
+g(q) =  R_gripper_base(q)        · g_local      # gripper approach direction
+
+g_local = normalize(project_z0(midpoint(left/right finger pivot origins)))
+```
+
+`g_local` is the midpoint of the two finger joint origins expressed in
+`gripper_base`, projected onto the gripper opening plane (`z = 0`). The helper
+reads it from the loaded URDF, so it follows a changed finger layout.
+
+The documented solve held the eyeballed `q1, q2, q3, q5` fixed and solved
+`q4, q6` by least squares on the residual `[u - f; g - f]` (6 residuals,
+2 unknowns). Reproduce it on the **pre-rebase** URDF:
+
+```bash
+python3 src/detroit_arm_description/scripts/solve_straight_zero.py \
+  --urdf /tmp/detroit_arm_cad.urdf \
+  --seed=-1.137884859130223,0.01696460032938507,0.5943893300591889,-0.11875220230569417,-2.598097124518759,-0.7979645340118076 \
+  --finger-open 0.5943893300591889
+```
+
+The seed order is:
+`shoulder_pitch, shoulder_yaw, shoulder_roll, elbow_pitch, wrist_roll, wrist_pitch`.
+The expected solve is:
+
+```text
+elbow_pitch_joint   -0.078996326794 rad  (-4.5262 deg)
+wrist_pitch_joint   -0.857929460001 rad  (-49.1557 deg)
+residual             5.403e-06
+```
+
+Bake each solved angle `theta_i` into the corresponding joint origin:
+
+```text
+q_old,i = q_new,i + theta_i
+
+R_origin_new = R_origin_old · Rot(axis_i, theta_i)
+rpy_new      = R_to_rpy(R_origin_new)
+
+xyz_new  = xyz_old
+axis_new = axis_old
+```
+
+`Rot(axis_i, theta_i)` is right-multiplied in the joint-local frame. Visual,
+collision and inertial origins inside each link do **not** change, because the
+child link frame at the new zero is the old child frame at the target pose.
+For the fingers, apply the open-pose angle to both finger origins, each about
+its own axis (the right axis is `0 0 -1`), and keep the mimic relation.
+
+Useful checks after editing:
+
+* Old URDF at `q_old*` vs new URDF at `q = 0`: link translations/rotations
+  should match to the rounding of the stored `rpy` values. The documented
+  comparison was `5.4e-11 m` and `~2.2e-10 rad`.
+* Straightness at the new zero: `u-f`, `f-g` and `u-g` are below
+  `0.001 deg` in the current model.
+* The straight pose is singular (J3 and J5 are coaxial with the arm line). Use
+  it as a homing/zero reference, **not** as an IK, MoveIt Servo or Cartesian
+  control seed. Command motion from a slightly bent ready pose.
+
+If the URDF is already rebased, running the solver with the all-zero seed
+should return ~0 offsets. Do not bake the documented old offsets a second
+time.
+
+### Step 5 — Regenerate collision meshes
+
+The visual STLs stay detailed; every `<collision>` block points at a decimated
+mesh in `meshes/collision/`.
+
+```bash
+python3 src/detroit_arm_description/scripts/generate_collision_meshes.py
+```
+
+The per-link triangle budgets are in `TARGET_TRIANGLES` in that script. It
+prints visual triangles, collision triangles, maximum/95th-percentile/mean
+surface deviation and file size. The current result is ~370,490 visual
+triangles → 14,896 collision triangles (4.0%), 17.7 MB → 728 KB.
+
+Notes:
+
+* Re-run this after changing any visual STL.
+* The decimated meshes are approximations, not convex decompositions. The
+  current maximum deviation is a few millimetres; for contact-critical
+  planning use at least 5 mm of collision padding or raise the budgets.
+* Some source CAD meshes are open/non-manifold or have disjoint components.
+  The decimation preserves the overall shape, but stricter FCL checks may need
+  primitive or convex-decomposition replacements using the same filenames.
+* The verification scripts use the collision meshes, not the visual meshes.
+
+### Step 6 — Set joint types and limits
+
+1. Convert every movable joint from `continuous` to `revolute` (or keep
+   `prismatic` where appropriate) and add all four limit fields:
+   ```xml
+   <limit lower="..." upper="..." effort="..." velocity="..." />
+   ```
+2. Derive **position** boundaries from the collision meshes:
+   ```bash
+   python3 src/detroit_arm_description/scripts/derive_joint_limits.py
+   ```
+   The script sweeps each non-mimic joint with all other joints at `q = 0`,
+   applies the finger mimic, excludes parent/child pairs and pairs already
+   touching at zero, and bisects the first contact. Current boundaries:
+   * `shoulder_yaw`: `-0.502 rad` (contact with `base_link`); no positive
+     contact up to +π.
+   * `elbow_pitch`: `-2.83 / +2.81 rad`; `wrist_pitch`: `-2.98 / +2.98 rad`.
+   * fingers (mimic): `-0.83 rad` closing and `+0.50 rad` opening; the next
+     finger-to-`wrist_pitch_motor` contact is ≈`+2.32 rad`, after the fingers
+     separate again.
+   * `shoulder_pitch`, `shoulder_roll`, `wrist_roll`: no CAD self-contact in
+     ±π.
+3. Combine those boundaries with the chosen working poses and margins:
+   * The RViz poses used `elbow_pitch` `-0.221 … +2.156` and `wrist_pitch`
+     `-2.428 … +2.156`.
+   * `shoulder_yaw` was pulled back from the `-0.459 rad` screenshot pose
+     (3.3 mm clearance) to `-0.400 rad` (≈7.9 mm clearance). `+2.618 rad`
+     (+150°) is a soft stop because the torso is not in this package.
+   * `shoulder_pitch`, `shoulder_roll`, `wrist_roll` use soft symmetric ±90°
+     ranges. These are **not** measured stops; harness twist and torso
+     clearance must be checked on hardware.
+   * Fingers use `-0.800 … +0.050 rad`, leaving ≈4.3 mm / ≈10.2 mm to the CAD
+     contacts.
+4. Set `effort` to the rated motor torque and `velocity` to the rated motor
+   speed converted to rad/s. These are capability ceilings, not safe command
+   speeds. Until the arm is calibrated, cap commanded motion at **≤1.0 rad/s**
+   and use zero endpoint velocity. The finger effort is the bare motor rating;
+   enforce a grasp current/torque cap in firmware or `ros2_control`.
+5. If the zero is rebased again, re-express all position limits in the new
+   frame. The old interval shifts by the same `theta_i`; do not reuse the
+   current numbers blindly.
+
+### Step 7 — Verify the edited description
+
+```bash
+source /opt/ros/humble/setup.bash
+cd /home/mohany/Projects/gp/arm
+
+check_urdf src/detroit_arm_description/urdf/detroit_arm.urdf
+python3 src/detroit_arm_description/scripts/verify_description.py --samples 1500
+python3 src/detroit_arm_description/scripts/derive_joint_limits.py
+```
+
+`verify_description.py` checks:
+
+1. `check_urdf` parses; exactly one root link; the root is massless; all eight
+   movable joints are revolute with valid limits; `q = 0` lies inside every
+   limit interval.
+2. Straight-zero: `u`, `f`, `g` collinear within `0.01 deg`; reports the arm
+   Jacobian condition number and warns that the straight pose is singular.
+3. Mimic finger: axes anti-parallel; centroid separation at zero (~100.45 mm,
+   open); multiplier `+1` is symmetric; fingers do not interpenetrate at the
+   lower limit.
+4. Collision at `q = 0`: no non-adjacent collision; adjacent CAD overlaps are
+   listed and excluded.
+5. Random configurations inside the URDF limits (mimic applied): no
+   non-adjacent collisions. With `--samples 1500 --seed 1` the current minimum
+   clearance is 4.30 mm.
+
+`derive_joint_limits.py` is the independent CAD sweep. The default
+`--samples 121` takes roughly 40 s; use `--joint <name>` for a quick check.
+The boundaries are geometric, not hardware measurements.
+
+### Step 8 — Build and compare the installed copy
+
+```bash
+source /opt/ros/humble/setup.bash
+colcon build --packages-select detroit_arm_description
+source install/setup.bash
+```
+
+The package installs `config/`, `launch/`, `meshes/`, `urdf/`, `docs/`,
+`scripts/` and `README.md` into
+`install/detroit_arm_description/share/detroit_arm_description/`. Confirm the
+runtime description matches the source:
+
+```bash
+diff -u \
+  src/detroit_arm_description/urdf/detroit_arm.urdf \
+  install/detroit_arm_description/share/detroit_arm_description/urdf/detroit_arm.urdf
+
+diff -rq \
+  src/detroit_arm_description/meshes \
+  install/detroit_arm_description/share/detroit_arm_description/meshes
+```
+
+Then launch RViz (and optionally Gazebo):
+
+```bash
+ros2 launch detroit_arm_description display.launch.py
+ros2 launch detroit_arm_description gazebo.launch.py gz_args:='-r -s -v 4 empty.sdf'
+```
+
+There is no `xacro`, SRDF, `<ros2_control>` block or Gazebo plugin set yet; the
+current package is the verified description stage.
+
+---
+
+## 5. Current verified state and remaining hardware work
+
+Current state (single arm):
+
+* `q = 0` is straight and the gripper is open.
+* Straight residual `5.403e-06`; axis angles `0.000227 / 0.000210 /
+  0.000016 deg` (`u-f / f-g / u-g`).
+* Arm Jacobian condition number at the straight pose `≈6.7e8` (expected
+  singularity).
+* Finger axes anti-parallel; mimic `+1` mirror error `≈0.60 mm` over the
+  current range; open centroid separation `≈100.45 mm`.
+* 1,500 random configurations inside the limits: 0 collisions, minimum
+  non-adjacent clearance `4.30 mm` (finger–finger).
+* `check_urdf` succeeds and the installed URDF matches the source.
+
+Still requires hardware verification:
+
+* true mechanical stops and encoder directions/offsets for all joints;
+* harness twist limits for the three ±90° soft-range joints;
+* torso clearance (especially the `shoulder_yaw` positive range);
+* gripper linkage travel, finger opening/closing sign, and grasp force/current
+  limits;
+* a real `tool0`/TCP frame (the current approach axis is the finger-pivot
+  midpoint proxy);
+* SRDF allowed-collision matrix, `ros2_control`, and MoveIt/Gazebo integration.
+
+---
+
+## 6. Troubleshooting
+
+| Symptom | Cause / action |
+| :-- | :-- |
+| `check_urdf: command not found` | `source /opt/ros/humble/setup.bash`; install `ros-humble-urdf`. |
+| Pinocchio cannot find `package://...` meshes | The helpers rewrite URIs to `file://`; use the scripts rather than calling `pin.buildModelFromUrdf` directly on the source URDF. |
+| `vtk Python module not found` | `sudo apt install python3-vtk9`. |
+| KDL complains about root-link inertia | Keep `torso_base` massless and put inertia on `base_link` or below. |
+| Straight pose is singular / IK fails | Expected; do not seed IK/Servo at `q = 0`. Use a bent ready pose. |
+| Finger sign looks wrong | Use `verify_description.py`; correct mimic gives ~0.6 mm mirror error, `-1` gives ~56.7 mm. |
+| Limits no longer match after a rebase | Re-run `derive_joint_limits.py` and shift/re-derive the intervals; do not reuse old numbers. |
+| Collision check fails after mesh replacement | Re-run `generate_collision_meshes.py`, inspect the deviation table, and increase padding/budgets if needed. |
