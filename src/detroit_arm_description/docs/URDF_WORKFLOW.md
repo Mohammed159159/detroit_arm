@@ -14,8 +14,8 @@ script reference.
 
 ## 1. Scope and conventions
 
-* One 6-DoF arm plus a two-finger gripper, rooted at a massless `torso_base`.
-* The global frame is REP-103 (`X` forward, `Y` left, `Z` up) and `base_link`
+* One 6-DoF arm plus a two-finger gripper, rooted at a massless `torso_arm_mount_link`.
+* The global frame is REP-103 (`X` forward, `Y` left, `Z` up) and `arm_base_link`
   sits on the shoulder mounting face (origin at face centre, `+Y` = outward
   mounting-face normal / shoulder pitch axis, `+X` = horizontal forward
   projection of the straight-arm line, `+Z = X × Y`). See Step 2.
@@ -124,29 +124,29 @@ the URDF before loading the model; no source file is modified.
      the `roll_part` fix the elbow contacts are `-2.817 / +2.829 rad`; all
      other boundaries and the 4.30 mm random-sample clearance are unchanged).
 
-### Step 2 — Repair the root link, align the global frame with REP-103, and put `base_link` on the shoulder mounting face
+### Step 2 — Repair the root link, align the global frame with REP-103, and put `arm_base_link` on the shoulder mounting face
 
 KDL (MoveIt's default IK plugin) rejects a root link with inertia. The current
-tree uses a **massless `torso_base` root** and a fixed `torso_base_joint` to
-`base_link`:
+tree uses a **massless `torso_arm_mount_link` root** and a fixed `torso_base_joint` to
+`arm_base_link`:
 
 ```xml
-<link name="torso_base" />
+<link name="torso_arm_mount_link" />
 <joint name="torso_base_joint" type="fixed">
   <origin xyz="0 0 0" rpy="0 0 0" />
-  <parent link="torso_base" />
-  <child link="base_link" />
+  <parent link="torso_arm_mount_link" />
+  <child link="arm_base_link" />
 </joint>
 ```
 
-**Current global frame / mount placement.**  `torso_base` is the global
+**Current global frame / mount placement.**  `torso_arm_mount_link` is the global
 **REP-103** frame (`X` forward, `Y` left, `Z` up). `torso_base_joint` is
-identity, so `base_link` sits directly on the shoulder mounting face and shares
-that frame. The `base_link` local frame is defined as:
+identity, so `arm_base_link` sits directly on the shoulder mounting face and shares
+that frame. The `arm_base_link` local frame is defined as:
 
 * **Origin** — intersection of the shoulder pitch axis with the flat outer
   shoulder mounting face (CAD axis coordinate `+0.190611 m`; old CAD point
-  `(0.237749854779, -0.017545374880, 0.044749796184) m`). In `base_link` the
+  `(0.237749854779, -0.017545374880, 0.044749796184) m`). In `arm_base_link` the
   face is the plane `y = 0`, centred on the pitch axis; the motor disc lies in
   `y = -0.0566 … 0`.
 * **+Y (left)** — outward normal of the mounting face, exactly the positive
@@ -157,15 +157,15 @@ that frame. The `base_link` local frame is defined as:
   `u = [0.99984222, -0.01776310, 0]`, horizontal and `1.018 deg` toward `-Y`.
 * **+Z (up)** — `X × Y`.
 
-The old CAD/mesh frame expressed in `base_link` is the visual/collision origin
+The old CAD/mesh frame expressed in `arm_base_link` is the visual/collision origin
 `xyz="0.129216716881 -0.190611 -0.076196224599"`,
 `rpy="0.321548804295 -0.168220298069 2.300642906559"` (its rotation columns are
 the new `X, Y, Z` axes in old CAD coordinates). The base-frame change was
 applied as one rigid transform `T_new_old`:
 
-1. `base_link` visual and collision origins: `T_new_old` (same for both so the
+1. `arm_base_link` visual and collision origins: `T_new_old` (same for both so the
    meshes stay aligned).
-2. `base_link` inertial: COM `c_new = R_new_old c_old + t_new_old`; tensor
+2. `arm_base_link` inertial: COM `c_new = R_new_old c_old + t_new_old`; tensor
    `I_new = R_new_old I_old R_new_old^T`; inertial `rpy` stays `0 0 0`.
 3. `shoulder_pitch_joint` origin: `T_origin_new = T_new_old T_origin_old`
    (giving `xyz="0 -0.034351314016 0"`,
@@ -179,9 +179,9 @@ applied as one rigid transform `T_new_old`:
    unchanged. The straight-arm vectors simply rotate with the frame.
 
 **Changing the mount later.**  For a future torso, edit only
-`torso_base_joint`; its `<origin>` is the pose of the `base_link` mount frame in
-`torso_base` (`T_torso_base_link = T_torso_base * T_joint_origin`). Keep
-`base_link` and all child joint origins unchanged. If the torso mount axes
+`torso_base_joint`; its `<origin>` is the pose of the `arm_base_link` mount frame in
+`torso_arm_mount_link` (`T_torso_arm_base_link = T_torso_arm_mount_link * T_joint_origin`). Keep
+`arm_base_link` and all child joint origins unchanged. If the torso mount axes
 match REP-103, only `xyz` is needed; otherwise supply the torso-to-mount
 rotation as fixed-axis RPY (`R = Rz(yaw) Ry(pitch) Rx(roll)`). Example:
 
@@ -191,11 +191,11 @@ rotation as fixed-axis RPY (`R = Rz(yaw) Ry(pitch) Rx(roll)`). Example:
 ```
 
 For a left-side/mirrored arm, put the corresponding mount pose and mirroring
-transform on `torso_base_joint` (or future xacro), not inside `base_link`.
+transform on `torso_base_joint` (or future xacro), not inside `arm_base_link`.
 When a torso model is added, keep a massless root link for KDL, put torso
-inertia on a child link, and attach `base_link` with this fixed joint. If the
-`base_link` local frame itself must be redesigned (new mounting face or
-convention), repeat the rigid-transform recipe above on `base_link`
+inertia on a child link, and attach `arm_base_link` with this fixed joint. If the
+`arm_base_link` local frame itself must be redesigned (new mounting face or
+convention), repeat the rigid-transform recipe above on `arm_base_link`
 visual/collision/inertial and `shoulder_pitch_joint` only, and update the
 README tables/comments. Do not move downstream geometry relative to its links.
 
@@ -335,7 +335,7 @@ Notes:
    The script sweeps each non-mimic joint with all other joints at `q = 0`,
    applies the finger mimic, excludes parent/child pairs and pairs already
    touching at zero, and bisects the first contact. Current boundaries:
-   * `shoulder_yaw`: `-0.502 rad` (contact with `base_link`); no positive
+   * `shoulder_yaw`: `-0.502 rad` (contact with `arm_base_link`); no positive
      contact up to +π.
    * `elbow_pitch`: `-2.817 / +2.829 rad` (`roll_part`/`shoulder_yaw_motor`
      against `wrist_pitch_motor`); `wrist_pitch`: `-2.98 / +2.98 rad`.
@@ -435,8 +435,8 @@ current package is the verified description stage.
 Current state (single arm):
 
 * `q = 0` is straight and the gripper is open.
-* Global frame is REP-103; `torso_base` is massless, `torso_base_joint` is
-  identity, and `base_link` origin is the shoulder mounting face centre with
+* Global frame is REP-103; `torso_arm_mount_link` is massless, `torso_base_joint` is
+  identity, and `arm_base_link` origin is the shoulder mounting face centre with
   `+Y` = pitch axis / face normal, straight arm along
   `[0.99984222, -0.01776310, 0]` (`1.018 deg` right of `+X`).
 * Straight residual `5.403e-06`; axis angles `0.000227 / 0.000210 /
@@ -471,8 +471,8 @@ Still requires hardware verification:
 | `check_urdf: command not found` | `source /opt/ros/humble/setup.bash`; install `ros-humble-urdf`. |
 | Pinocchio cannot find `package://...` meshes | The helpers rewrite URIs to `file://`; use the scripts rather than calling `pin.buildModelFromUrdf` directly on the source URDF. |
 | `vtk Python module not found` | `sudo apt install python3-vtk9`. |
-| KDL complains about root-link inertia | Keep `torso_base` massless and put inertia on `base_link` or below. |
-| Need to mount the arm on a torso | Edit only `torso_base_joint` (`xyz/rpy` = pose of `base_link` mount frame in `torso_base`); keep `base_link` geometry and downstream joints unchanged. |
+| KDL complains about root-link inertia | Keep `torso_arm_mount_link` massless and put inertia on `arm_base_link` or below. |
+| Need to mount the arm on a torso | Edit only `torso_base_joint` (`xyz/rpy` = pose of `arm_base_link` mount frame in `torso_arm_mount_link`); keep `arm_base_link` geometry and downstream joints unchanged. |
 | Straight pose is singular / IK fails | Expected; do not seed IK/Servo at `q = 0`. Use a bent ready pose. |
 | Finger sign looks wrong | Use `verify_description.py`; correct mimic gives ~0.6 mm mirror error, `-1` gives ~56.7 mm. |
 | Limits no longer match after a rebase | Re-run `derive_joint_limits.py` and shift/re-derive the intervals; do not reuse old numbers. |

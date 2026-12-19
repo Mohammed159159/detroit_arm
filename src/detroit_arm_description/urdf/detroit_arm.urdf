@@ -5,14 +5,14 @@
 <robot
   name="detroit_arm">
   <!-- Massless root link: KDL (MoveIt's default IK plugin) rejects a root
-       link that carries inertia. In this single-arm description torso_base is
+       link that carries inertia. In this single-arm description torso_arm_mount_link is
        the global REP-103 frame (X forward, Y left, Z up) and torso_base_joint
-       is identity, so base_link sits directly on the shoulder mounting face.
+       is identity, so arm_base_link sits directly on the shoulder mounting face.
        To mount the arm on a torso later, change only torso_base_joint below
-       (xyz/rpy = pose of base_link in torso_base); keep base_link and all
+       (xyz/rpy = pose of arm_base_link in torso_arm_mount_link); keep arm_base_link and all
        downstream joint origins unchanged. -->
   <link
-    name="torso_base" />
+    name="torso_arm_mount_link" />
   <joint
     name="torso_base_joint"
     type="fixed">
@@ -20,13 +20,13 @@
       xyz="0 0 0"
       rpy="0 0 0" />
     <parent
-      link="torso_base" />
+      link="torso_arm_mount_link" />
     <child
-      link="base_link" />
+      link="arm_base_link" />
   </joint>
   <link
-    name="base_link">
-    <!-- base_link origin = centre of the shoulder mounting face (where the
+    name="arm_base_link">
+    <!-- arm_base_link origin = centre of the shoulder mounting face (where the
          shoulder pitch axis intersects the outer flat face). The frame is
          REP-103: +Y is the outward mounting-face normal (= +shoulder pitch
          axis), +X is the horizontal forward projection of the straight-arm
@@ -118,7 +118,7 @@
       xyz="0 -0.034351314016 0"
       rpy="1.570796326795 0.316705328104 3.141592653590" />
     <parent
-      link="base_link" />
+      link="arm_base_link" />
     <child
       link="shoulder_roll_motor" />
     <axis
