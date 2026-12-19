@@ -11,7 +11,7 @@ aborting.
 
     ros2 launch detroit_arm_description display.launch.py
     ros2 launch detroit_arm_description display.launch.py gui:=false rviz:=false
-    ros2 launch detroit_arm_description display.launch.py urdf_file:=detroit_dual_arm_test.urdf.xacro
+    ros2 launch detroit_arm_description display.launch.py urdf_file:=detroit_dual_arm.urdf.xacro
 """
 
 import os
@@ -67,7 +67,7 @@ def generate_launch_description():
             'urdf_file',
             default_value='detroit_arm_assembly.urdf.xacro',
             description='Xacro file to process (e.g., detroit_arm_assembly.urdf.xacro '
-                        'or detroit_dual_arm_test.urdf.xacro).',
+                        'or detroit_dual_arm.urdf.xacro).',
         ),
         DeclareLaunchArgument(
             'gui',

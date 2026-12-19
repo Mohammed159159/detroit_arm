@@ -9,9 +9,12 @@ and `urdf/detroit_gripper.urdf.xacro` (swappable gripper macro ending at
 `gripper_tcp`). `urdf/detroit_arm.csv` is SolidWorks export metadata and is
 **not** loaded at runtime.
 
-For the detailed results and derivations, see the main
-[`README.md`](../README.md). This file is the repeatable procedure and the
-script reference.
+For package setup and quickstart, see [`../README.md`](../README.md). Detailed
+kinematics, frames, and naming live in
+[`KINEMATICS_AND_FRAMES.md`](KINEMATICS_AND_FRAMES.md);
+joint limits, straight-zero offsets, mimic finger details, and collision meshes
+live in [`CALIBRATION_AND_LIMITS.md`](CALIBRATION_AND_LIMITS.md).
+This file is the repeatable procedure and the script reference.
 
 ---
 
@@ -519,7 +522,7 @@ Current state (single arm):
   (`fix_to_world:=true`, default `z:=1.0`) via a Gazebo-only temporary URDF,
   sets `use_sim_time: True` on `robot_state_publisher`, passes
   `on_exit_shutdown: 'true'` to `gz_sim.launch.py`, and works for both
-  `detroit_arm_assembly.urdf.xacro` and `detroit_dual_arm_test.urdf.xacro`
+  `detroit_arm_assembly.urdf.xacro` and `detroit_dual_arm.urdf.xacro`
   (`shoulder_z` removed; `left_` arm uses `flip_shoulder="true"`).
   `package.xml` declares `<exec_depend>ros_gz_bridge</exec_depend>`.
 

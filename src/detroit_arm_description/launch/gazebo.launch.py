@@ -10,7 +10,7 @@ so the arm hangs cleanly above the ground plane instead of falling into it
 (unfixed triangle-mesh collisions at z=0 stall DART contact resolution).
 
     ros2 launch detroit_arm_description gazebo.launch.py
-    ros2 launch detroit_arm_description gazebo.launch.py urdf_file:=detroit_dual_arm_test.urdf.xacro
+    ros2 launch detroit_arm_description gazebo.launch.py urdf_file:=detroit_dual_arm.urdf.xacro
 """
 
 import os
@@ -124,7 +124,7 @@ def generate_launch_description():
             'urdf_file',
             default_value='detroit_arm_assembly.urdf.xacro',
             description='Xacro file to process (e.g., detroit_arm_assembly.urdf.xacro '
-                        'or detroit_dual_arm_test.urdf.xacro).',
+                        'or detroit_dual_arm.urdf.xacro).',
         ),
         DeclareLaunchArgument(
             'gz_args',
