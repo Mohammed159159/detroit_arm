@@ -868,10 +868,20 @@ ros2 launch detroit_arm_description display.launch.py gui:=false rviz:=false
 
 # Gazebo Fortress + spawn (server-only for headless)
 ros2 launch detroit_arm_description gazebo.launch.py gz_args:='-r -s -v 4 empty.sdf'
+
+# Dual-arm visual test (right arm instantiated at right-side mount, same STLs)
+ros2 launch detroit_arm_description display.launch.py urdf_file:=detroit_dual_arm_test.urdf.xacro
 ```
 
 `display.launch.py` degrades gracefully if `joint_state_publisher[_gui]` is not
 installed (it logs a hint and still starts `robot_state_publisher`).
+
+The dual-arm test (`detroit_dual_arm_test.urdf.xacro`) instantiates a left arm at
+the origin and a right arm mounted at Y=-0.4 m, Z=1.35 m (right shoulder position)
+using the **same STL files without mirroring**. The right arm uses joint offsets on
+asymmetric joints (`shoulder_yaw`, `elbow_pitch`, `wrist_pitch`) to achieve a
+visually correct right-arm orientation; adjust these interactively in the
+`joint_state_publisher_gui` sliders.
 
 ---
 

@@ -11,6 +11,7 @@ aborting.
 
     ros2 launch detroit_arm_description display.launch.py
     ros2 launch detroit_arm_description display.launch.py gui:=false rviz:=false
+    ros2 launch detroit_arm_description display.launch.py urdf_file:=detroit_dual_arm_test.urdf.xacro
 """
 
 import os
@@ -18,7 +19,7 @@ import os
 import xacro
 from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, LogInfo
+from launch.actions import DeclareLaunchArgument, LogInfo, OpaqueFunction
 from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -33,14 +34,27 @@ def _package_available(name):
         return False
 
 
+def _create_robot_state_publisher(context, *args, **kwargs):
+    """OpaqueFunction to create robot_state_publisher with processed URDF."""
+    pkg_share = get_package_share_directory('detroit_arm_description')
+    urdf_file = LaunchConfiguration('urdf_file').perform(context)
+    xacro_path = os.path.join(pkg_share, 'urdf', urdf_file)
+    robot_description = xacro.process_file(xacro_path).toxml()
+
+    return [
+        Node(
+            package='robot_state_publisher',
+            executable='robot_state_publisher',
+            name='robot_state_publisher',
+            output='screen',
+            parameters=[{'robot_description': robot_description}],
+        )
+    ]
+
+
 def generate_launch_description():
     pkg_share = get_package_share_directory('detroit_arm_description')
-    xacro_path = os.path.join(
-        pkg_share, 'urdf', 'detroit_arm_assembly.urdf.xacro'
-    )
     rviz_config_path = os.path.join(pkg_share, 'config', 'display.rviz')
-
-    robot_description = xacro.process_file(xacro_path).toxml()
 
     has_js_gui = _package_available('joint_state_publisher_gui')
     has_js = _package_available('joint_state_publisher')
@@ -49,6 +63,12 @@ def generate_launch_description():
     rviz = LaunchConfiguration('rviz')
 
     actions = [
+        DeclareLaunchArgument(
+            'urdf_file',
+            default_value='detroit_arm_assembly.urdf.xacro',
+            description='Xacro file to process (e.g., detroit_arm_assembly.urdf.xacro '
+                        'or detroit_dual_arm_test.urdf.xacro).',
+        ),
         DeclareLaunchArgument(
             'gui',
             default_value='true',
@@ -61,13 +81,8 @@ def generate_launch_description():
             description='Start RViz2 with config/display.rviz.',
         ),
 
-        Node(
-            package='robot_state_publisher',
-            executable='robot_state_publisher',
-            name='robot_state_publisher',
-            output='screen',
-            parameters=[{'robot_description': robot_description}],
-        ),
+        # Process xacro and create robot_state_publisher via OpaqueFunction
+        OpaqueFunction(function=_create_robot_state_publisher),
     ]
 
     if has_js_gui:
