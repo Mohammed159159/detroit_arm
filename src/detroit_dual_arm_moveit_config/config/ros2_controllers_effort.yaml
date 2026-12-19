@@ -1,0 +1,233 @@
+# Effort-command ros2_control config for dual-arm gravity / payload prototyping in Gazebo Fortress.
+# Standard position control lives in config/ros2_controllers.yaml.
+#
+# update_rate matches Gazebo's 1 ms physics step so derivative damping stays stable
+# on the lightweight distal wrist and finger links (finger I ~ 2e-6 kg*m^2).
+controller_manager:
+  ros__parameters:
+    update_rate: 1000  # Hz
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    left_arm_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+    right_arm_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+    left_gripper_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+    right_gripper_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+left_arm_controller:
+  ros__parameters:
+    joints:
+      - left_shoulder_pitch_joint
+      - left_shoulder_yaw_joint
+      - left_shoulder_roll_joint
+      - left_elbow_pitch_joint
+      - left_wrist_roll_joint
+      - left_wrist_pitch_joint
+    command_interfaces:
+      - effort
+    state_interfaces:
+      - position
+      - velocity
+    allow_nonzero_velocity_at_trajectory_end: false
+    gains:
+      left_shoulder_pitch_joint:
+        p: 60.0
+        i: 15.0
+        d: 4.0
+        i_clamp: 8.0
+        ff_velocity_scale: 0.0
+      left_shoulder_yaw_joint:
+        p: 40.0
+        i: 5.0
+        d: 2.5
+        i_clamp: 5.0
+        ff_velocity_scale: 0.0
+      left_shoulder_roll_joint:
+        p: 8.0
+        i: 1.0
+        d: 0.5
+        i_clamp: 2.0
+        ff_velocity_scale: 0.0
+      left_elbow_pitch_joint:
+        p: 20.0
+        i: 5.0
+        d: 1.2
+        i_clamp: 4.0
+        ff_velocity_scale: 0.0
+      left_wrist_roll_joint:
+        p: 1.5
+        i: 0.2
+        d: 0.08
+        i_clamp: 0.5
+        ff_velocity_scale: 0.0
+      left_wrist_pitch_joint:
+        p: 2.5
+        i: 0.5
+        d: 0.15
+        i_clamp: 1.0
+        ff_velocity_scale: 0.0
+    constraints:
+      stopped_velocity_tolerance: 0.02
+      goal_time: 0.0
+      left_shoulder_pitch_joint:
+        goal: 0.05
+        max_velocity: 1.5
+        max_acceleration: 1.0
+      left_shoulder_yaw_joint:
+        goal: 0.05
+        max_velocity: 1.5
+        max_acceleration: 1.0
+      left_shoulder_roll_joint:
+        goal: 0.05
+        max_velocity: 2.0
+        max_acceleration: 1.5
+      left_elbow_pitch_joint:
+        goal: 0.05
+        max_velocity: 2.0
+        max_acceleration: 1.5
+      left_wrist_roll_joint:
+        goal: 0.05
+        max_velocity: 2.5
+        max_acceleration: 2.0
+      left_wrist_pitch_joint:
+        goal: 0.05
+        max_velocity: 2.5
+        max_acceleration: 2.0
+
+right_arm_controller:
+  ros__parameters:
+    joints:
+      - right_shoulder_pitch_joint
+      - right_shoulder_yaw_joint
+      - right_shoulder_roll_joint
+      - right_elbow_pitch_joint
+      - right_wrist_roll_joint
+      - right_wrist_pitch_joint
+    command_interfaces:
+      - effort
+    state_interfaces:
+      - position
+      - velocity
+    allow_nonzero_velocity_at_trajectory_end: false
+    gains:
+      right_shoulder_pitch_joint:
+        p: 60.0
+        i: 15.0
+        d: 4.0
+        i_clamp: 8.0
+        ff_velocity_scale: 0.0
+      right_shoulder_yaw_joint:
+        p: 40.0
+        i: 5.0
+        d: 2.5
+        i_clamp: 5.0
+        ff_velocity_scale: 0.0
+      right_shoulder_roll_joint:
+        p: 8.0
+        i: 1.0
+        d: 0.5
+        i_clamp: 2.0
+        ff_velocity_scale: 0.0
+      right_elbow_pitch_joint:
+        p: 20.0
+        i: 5.0
+        d: 1.2
+        i_clamp: 4.0
+        ff_velocity_scale: 0.0
+      right_wrist_roll_joint:
+        p: 1.5
+        i: 0.2
+        d: 0.08
+        i_clamp: 0.5
+        ff_velocity_scale: 0.0
+      right_wrist_pitch_joint:
+        p: 2.5
+        i: 0.5
+        d: 0.15
+        i_clamp: 1.0
+        ff_velocity_scale: 0.0
+    constraints:
+      stopped_velocity_tolerance: 0.02
+      goal_time: 0.0
+      right_shoulder_pitch_joint:
+        goal: 0.05
+        max_velocity: 1.5
+        max_acceleration: 1.0
+      right_shoulder_yaw_joint:
+        goal: 0.05
+        max_velocity: 1.5
+        max_acceleration: 1.0
+      right_shoulder_roll_joint:
+        goal: 0.05
+        max_velocity: 2.0
+        max_acceleration: 1.5
+      right_elbow_pitch_joint:
+        goal: 0.05
+        max_velocity: 2.0
+        max_acceleration: 1.5
+      right_wrist_roll_joint:
+        goal: 0.05
+        max_velocity: 2.5
+        max_acceleration: 2.0
+      right_wrist_pitch_joint:
+        goal: 0.05
+        max_velocity: 2.5
+        max_acceleration: 2.0
+
+left_gripper_controller:
+  ros__parameters:
+    joints:
+      - left_left_finger_joint
+    command_interfaces:
+      - effort
+    state_interfaces:
+      - position
+      - velocity
+    allow_nonzero_velocity_at_trajectory_end: false
+    gains:
+      left_left_finger_joint:
+        p: 0.15
+        i: 0.02
+        d: 0.005
+        i_clamp: 0.2
+        ff_velocity_scale: 0.0
+    constraints:
+      stopped_velocity_tolerance: 0.02
+      goal_time: 0.0
+      left_left_finger_joint:
+        goal: 0.05
+        max_velocity: 2.0
+        max_acceleration: 2.0
+
+right_gripper_controller:
+  ros__parameters:
+    joints:
+      - right_left_finger_joint
+    command_interfaces:
+      - effort
+    state_interfaces:
+      - position
+      - velocity
+    allow_nonzero_velocity_at_trajectory_end: false
+    gains:
+      right_left_finger_joint:
+        p: 0.15
+        i: 0.02
+        d: 0.005
+        i_clamp: 0.2
+        ff_velocity_scale: 0.0
+    constraints:
+      stopped_velocity_tolerance: 0.02
+      goal_time: 0.0
+      right_left_finger_joint:
+        goal: 0.05
+        max_velocity: 2.0
+        max_acceleration: 2.0
