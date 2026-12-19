@@ -42,7 +42,11 @@ PACKAGES=(
   ros-humble-moveit-setup-assistant
   ros-humble-moveit-configs-utils
 
-  # --- Middleware: CycloneDDS RMW (recommended, see README) -----------------
+### Middleware: Joint controllers
+  ros-humble-joint-state-broadcaster
+  ros-humble-joint-trajectory-controller
+  ros-humble-ros2-controllers
+  # --- Middleware: CycloneDDS RMW
   ros-humble-rmw-cyclonedds-cpp
 
   # --- Bimanual IK / QP stack (later phase, verified on Humble) -------------
