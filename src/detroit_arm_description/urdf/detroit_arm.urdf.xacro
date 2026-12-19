@@ -20,7 +20,7 @@
     type="fixed">
     <origin
       xyz="0 0 0"
-      rpy="0 0 0" />
+      rpy="0 0 ${3.141592653590 if flip_shoulder else 0.0}" />
     <parent
       link="${prefix}torso_arm_mount_link" />
     <child
@@ -118,13 +118,13 @@
     type="revolute">
     <origin
       xyz="0 -0.034351314016 0"
-      rpy="1.570796326795 0.316705328104 ${0.0 if flip_shoulder else 3.141592653590}" />
+      rpy="1.570796326795 0.316705328104 3.141592653590" />
     <parent
       link="${prefix}arm_base_link" />
     <child
       link="${prefix}shoulder_pitch_link" />
     <axis
-      xyz="0 0 ${-1 if flip_shoulder else 1}" />
+      xyz="0 0 1" />
     <limit
       lower="-1.571"
       upper="1.571"

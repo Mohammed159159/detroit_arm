@@ -35,7 +35,7 @@
   <!-- ===================================================================
        Left Arm (+Y side in REP-103)
        =================================================================== -->
-  <xacro:detroit_arm prefix="left_" />
+  <xacro:detroit_arm prefix="left_" flip_shoulder="true" />
   <xacro:detroit_gripper prefix="left_" parent="left_flange">
     <origin xyz="0 0 0" rpy="0 0 0" />
   </xacro:detroit_gripper>
@@ -48,7 +48,7 @@
   <!-- ===================================================================
        Right Arm (-Y side in REP-103)
        =================================================================== -->
-  <xacro:detroit_arm prefix="right_" flip_shoulder="true" />
+  <xacro:detroit_arm prefix="right_" />
   <xacro:detroit_gripper prefix="right_" parent="right_flange">
     <origin xyz="0 0 0" rpy="0 0 0" />
   </xacro:detroit_gripper>
