@@ -3,7 +3,7 @@
   Dual-arm assembly for detroit_arm_description (REP-199).
 
   Instantiates a left arm and a right arm mounted symmetrically about a
-  shared `torso_base` root frame. All mount parameters are exposed as
+  shared `torso_link` root frame. All mount parameters are exposed as
   <xacro:property> values at the top so shoulder width and forward offset
   are single-line tweaks when the real torso CAD dimensions are known.
 
@@ -18,14 +18,14 @@
   <xacro:include filename="detroit_gripper.urdf.xacro" />
 
   <!-- ===================================================================
-       Adjustable Torso Mount Parameters (meters, relative to torso_base)
+       Adjustable Torso Mount Parameters (meters, relative to torso_link)
        Update these once the real torso CAD dimensions are finalized.
        =================================================================== -->
   <xacro:property name="shoulder_x" value="0.0" />          <!-- Forward offset (+X) -->
   <xacro:property name="shoulder_half_width" value="0.20" /> <!-- Half-width (±Y from center) -->
 
   <!-- Placeholder root frame (replace with your real torso link later) -->
-  <link name="torso_base" />
+  <link name="torso_link" />
 
   <!-- ===================================================================
        Left Arm (+Y side in REP-103)
@@ -36,7 +36,7 @@
   </xacro:detroit_gripper>
   <joint name="left_torso_mount_joint" type="fixed">
     <origin xyz="${shoulder_x} ${shoulder_half_width} 0.0" rpy="0 0 0" />
-    <parent link="torso_base" />
+    <parent link="torso_link" />
     <child link="left_arm_mount_link" />
   </joint>
 
@@ -49,7 +49,7 @@
   </xacro:detroit_gripper>
   <joint name="right_torso_mount_joint" type="fixed">
     <origin xyz="${shoulder_x} ${-shoulder_half_width} 0.0" rpy="0 0 0" />
-    <parent link="torso_base" />
+    <parent link="torso_link" />
     <child link="right_arm_mount_link" />
   </joint>
 

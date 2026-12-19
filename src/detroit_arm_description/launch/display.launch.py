@@ -11,7 +11,7 @@ aborting.
 
     ros2 launch detroit_arm_description display.launch.py
     ros2 launch detroit_arm_description display.launch.py gui:=false rviz:=false
-    ros2 launch detroit_arm_description display.launch.py urdf_file:=detroit_dual_arm.urdf.xacro
+    ros2 launch detroit_arm_description display.launch.py urdf:=detroit_dual_arm
 """
 
 import os
@@ -34,11 +34,19 @@ def _package_available(name):
         return False
 
 
+def _append_xacro_extension(filename):
+    """Append .urdf.xacro if not already present."""
+    if not filename.endswith('.urdf.xacro'):
+        filename += '.urdf.xacro'
+    return filename
+
+
 def _create_robot_state_publisher(context, *args, **kwargs):
     """OpaqueFunction to create robot_state_publisher with processed URDF."""
     pkg_share = get_package_share_directory('detroit_arm_description')
-    urdf_file = LaunchConfiguration('urdf_file').perform(context)
-    xacro_path = os.path.join(pkg_share, 'urdf', urdf_file)
+    urdf = LaunchConfiguration('urdf').perform(context)
+    urdf_path = _append_xacro_extension(urdf)
+    xacro_path = os.path.join(pkg_share, 'urdf', urdf_path)
     robot_description = xacro.process_file(xacro_path).toxml()
 
     return [
@@ -52,9 +60,21 @@ def _create_robot_state_publisher(context, *args, **kwargs):
     ]
 
 
+def _get_rviz_config_path(context):
+    """Return the RViz config path based on the selected urdf arg."""
+    urdf = LaunchConfiguration('urdf').perform(context)
+    # Auto-append .urdf.xacro for extension check
+    if not urdf.endswith('.urdf.xacro'):
+        urdf += '.urdf.xacro'
+    pkg_share = get_package_share_directory('detroit_arm_description')
+    # Use dual-arm config when dual_arm urdf is selected
+    if 'dual_arm' in urdf:
+        return os.path.join(pkg_share, 'config', 'display_dual_arm.rviz')
+    return os.path.join(pkg_share, 'config', 'display_arm.rviz')
+
+
 def generate_launch_description():
     pkg_share = get_package_share_directory('detroit_arm_description')
-    rviz_config_path = os.path.join(pkg_share, 'config', 'display.rviz')
 
     has_js_gui = _package_available('joint_state_publisher_gui')
     has_js = _package_available('joint_state_publisher')
@@ -64,10 +84,10 @@ def generate_launch_description():
 
     actions = [
         DeclareLaunchArgument(
-            'urdf_file',
-            default_value='detroit_arm_assembly.urdf.xacro',
-            description='Xacro file to process (e.g., detroit_arm_assembly.urdf.xacro '
-                        'or detroit_dual_arm.urdf.xacro).',
+            'urdf',
+            default_value='detroit_arm_assembly',
+            description='Xacro filename without extension (e.g., detroit_arm_assembly '
+                        'or detroit_dual_arm). The launch will append .urdf.xacro automatically.',
         ),
         DeclareLaunchArgument(
             'gui',
@@ -78,7 +98,8 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'rviz',
             default_value='true',
-            description='Start RViz2 with config/display.rviz.',
+            description='Start RViz2 with config/display.rviz (dual_arm urdf) or '
+                        'config/display_arm.rviz (single arm urdf).',
         ),
 
         # Process xacro and create robot_state_publisher via OpaqueFunction
@@ -111,13 +132,17 @@ def generate_launch_description():
         )
 
     actions.append(
-        Node(
-            package='rviz2',
-            executable='rviz2',
-            name='rviz2',
-            arguments=['-d', rviz_config_path],
-            output='screen',
-            condition=IfCondition(rviz),
+        OpaqueFunction(
+            function=lambda context: [
+                Node(
+                    package='rviz2',
+                    executable='rviz2',
+                    name='rviz2',
+                    arguments=['-d', _get_rviz_config_path(context)],
+                    output='screen',
+                    condition=IfCondition(rviz),
+                )
+            ]
         )
     )
 

@@ -10,7 +10,7 @@ so the arm hangs cleanly above the ground plane instead of falling into it
 (unfixed triangle-mesh collisions at z=0 stall DART contact resolution).
 
     ros2 launch detroit_arm_description gazebo.launch.py
-    ros2 launch detroit_arm_description gazebo.launch.py urdf_file:=detroit_dual_arm.urdf.xacro
+    ros2 launch detroit_arm_description gazebo.launch.py urdf:=detroit_dual_arm
 """
 
 import os
@@ -57,17 +57,25 @@ def _attach_to_world(urdf_xml, x, y, z):
     return ET.tostring(root, encoding='unicode', xml_declaration=True)
 
 
+def _append_xacro_extension(filename):
+    """Append .urdf.xacro if not already present."""
+    if not filename.endswith('.urdf.xacro'):
+        filename += '.urdf.xacro'
+    return filename
+
+
 def _create_robot_and_spawner(context, *args, **kwargs):
     """Expand xacro, publish /robot_description, and spawn the model in Gazebo."""
     pkg_share = get_package_share_directory('detroit_arm_description')
-    urdf_file = LaunchConfiguration('urdf_file').perform(context)
+    urdf = LaunchConfiguration('urdf').perform(context)
+    urdf_path = _append_xacro_extension(urdf)
+    xacro_path = os.path.join(pkg_share, 'urdf', urdf_path)
     entity_name = LaunchConfiguration('entity_name').perform(context)
     fix_to_world = LaunchConfiguration('fix_to_world').perform(context).lower() == 'true'
     x = LaunchConfiguration('x').perform(context)
     y = LaunchConfiguration('y').perform(context)
     z = LaunchConfiguration('z').perform(context)
 
-    xacro_path = os.path.join(pkg_share, 'urdf', urdf_file)
     robot_description = xacro.process_file(xacro_path).toxml()
 
     spawn_xml = _attach_to_world(robot_description, x, y, z) if fix_to_world else robot_description
@@ -121,10 +129,10 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument(
-            'urdf_file',
-            default_value='detroit_arm_assembly.urdf.xacro',
-            description='Xacro file to process (e.g., detroit_arm_assembly.urdf.xacro '
-                        'or detroit_dual_arm.urdf.xacro).',
+            'urdf',
+            default_value='detroit_arm_assembly',
+            description='Xacro filename without extension (e.g., detroit_arm_assembly '
+                        'or detroit_dual_arm). The launch will append .urdf.xacro automatically.',
         ),
         DeclareLaunchArgument(
             'gz_args',

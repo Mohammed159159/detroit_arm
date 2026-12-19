@@ -37,7 +37,8 @@ detroit_arm_description/
 │   ├── solve_straight_zero.py          # solve + print zero-rebase offsets
 │   └── generate_collision_meshes.py    # VTK decimation of visual STLs
 ├── config/
-│   ├── display.rviz                    # RViz2 config used by display.launch.py
+│   ├── display_arm.rviz                # RViz2 config (single arm) used by display.launch.py
+│   ├── display_dual_arm.rviz           # RViz2 config (dual arm) used by display.launch.py
 │   └── joint_names_detroit_arm.yaml    # joint names in chain order
 ├── launch/
 │   ├── display.launch.py               # robot_state_publisher + joint_state_publisher[_gui] + RViz2
@@ -97,7 +98,7 @@ source install/setup.bash
 ros2 launch detroit_arm_description display.launch.py
 
 # RViz2 + joint sliders (dual arm)
-ros2 launch detroit_arm_description display.launch.py urdf_file:=detroit_dual_arm.urdf.xacro
+ros2 launch detroit_arm_description display.launch.py urdf:=detroit_dual_arm
 
 # Headless URDF check (robot_state_publisher only)
 ros2 launch detroit_arm_description display.launch.py gui:=false rviz:=false
@@ -106,7 +107,7 @@ ros2 launch detroit_arm_description display.launch.py gui:=false rviz:=false
 ros2 launch detroit_arm_description gazebo.launch.py
 
 # Gazebo Fortress (dual arm)
-ros2 launch detroit_arm_description gazebo.launch.py urdf_file:=detroit_dual_arm.urdf.xacro
+ros2 launch detroit_arm_description gazebo.launch.py urdf:=detroit_dual_arm
 
 # Gazebo Fortress (headless server)
 ros2 launch detroit_arm_description gazebo.launch.py gz_args:='-r -s -v 4 empty.sdf'
@@ -138,4 +139,4 @@ python3 src/detroit_arm_description/scripts/derive_joint_limits.py
 * **MoveIt 2 & `ros2_control`:** add SRDF (with allowed-collision matrix for adjacent links and a bent ready pose, not singular `q = 0`), planner/kinematics configs, `<ros2_control>` block, and `controllers.yaml`.
 * **Hardware calibration:** measure true mechanical stops, harness twist limits for the ±90° soft-range joints, torso clearance, encoder zero offsets/signs (`q_new = q_raw - theta_i`), `tool0`/`gripper_tcp` grasp offsets, and finger linkage travel/sign.
 * **Safety:** keep commanded motion ≤ **1.0 rad/s** during bring-up and enforce a gripper grasp current/torque cap (the URDF `10 N·m` / `20.9 rad/s` values are bare motor ratings).
-* **Torso / head:** replace the placeholder `torso_base` link in `detroit_dual_arm.urdf.xacro` once the torso CAD is finalized.
+* **Torso / head:** replace the placeholder `torso_link` link in `detroit_dual_arm.urdf.xacro` once the torso CAD is finalized.
