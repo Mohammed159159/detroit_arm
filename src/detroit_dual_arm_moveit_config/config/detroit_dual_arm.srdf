@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<robot name="detroit_dual_arm">
+    <!-- Planning groups -->
+    <group name="left_arm">
+        <chain base_link="torso_link" tip_link="left_tool0"/>
+    </group>
+    <group name="right_arm">
+        <chain base_link="torso_link" tip_link="right_tool0"/>
+    </group>
+    <group name="both_arms">
+        <group name="left_arm"/>
+        <group name="right_arm"/>
+    </group>
+    <group name="left_gripper">
+        <joint name="left_left_finger_joint"/>
+        <joint name="left_right_finger_joint"/>
+    </group>
+    <group name="right_gripper">
+        <joint name="right_left_finger_joint"/>
+        <joint name="right_right_finger_joint"/>
+    </group>
+
+    <!-- Group states (non-singular bent ready pose, open/closed grippers) -->
+    <group_state name="ready" group="left_arm">
+        <joint name="left_shoulder_pitch_joint" value="0.5"/>
+        <joint name="left_shoulder_yaw_joint" value="0.3"/>
+        <joint name="left_shoulder_roll_joint" value="0.0"/>
+        <joint name="left_elbow_pitch_joint" value="-1.2"/>
+        <joint name="left_wrist_roll_joint" value="0.0"/>
+        <joint name="left_wrist_pitch_joint" value="0.7"/>
+    </group_state>
+    <group_state name="ready" group="right_arm">
+        <joint name="right_shoulder_pitch_joint" value="0.5"/>
+        <joint name="right_shoulder_yaw_joint" value="-0.3"/>
+        <joint name="right_shoulder_roll_joint" value="0.0"/>
+        <joint name="right_elbow_pitch_joint" value="-1.2"/>
+        <joint name="right_wrist_roll_joint" value="0.0"/>
+        <joint name="right_wrist_pitch_joint" value="0.7"/>
+    </group_state>
+    <group_state name="ready" group="both_arms">
+        <joint name="left_shoulder_pitch_joint" value="0.5"/>
+        <joint name="left_shoulder_yaw_joint" value="0.3"/>
+        <joint name="left_shoulder_roll_joint" value="0.0"/>
+        <joint name="left_elbow_pitch_joint" value="-1.2"/>
+        <joint name="left_wrist_roll_joint" value="0.0"/>
+        <joint name="left_wrist_pitch_joint" value="0.7"/>
+        <joint name="right_shoulder_pitch_joint" value="0.5"/>
+        <joint name="right_shoulder_yaw_joint" value="-0.3"/>
+        <joint name="right_shoulder_roll_joint" value="0.0"/>
+        <joint name="right_elbow_pitch_joint" value="-1.2"/>
+        <joint name="right_wrist_roll_joint" value="0.0"/>
+        <joint name="right_wrist_pitch_joint" value="0.7"/>
+    </group_state>
+    <group_state name="open" group="left_gripper">
+        <joint name="left_left_finger_joint" value="0.05"/>
+    </group_state>
+    <group_state name="closed" group="left_gripper">
+        <joint name="left_left_finger_joint" value="-0.8"/>
+    </group_state>
+    <group_state name="open" group="right_gripper">
+        <joint name="right_left_finger_joint" value="0.05"/>
+    </group_state>
+    <group_state name="closed" group="right_gripper">
+        <joint name="right_left_finger_joint" value="-0.8"/>
+    </group_state>
+
+    <!-- End effectors -->
+    <end_effector name="left_gripper_ee" parent_link="left_tool0" group="left_gripper" parent_group="left_arm"/>
+    <end_effector name="right_gripper_ee" parent_link="right_tool0" group="right_gripper" parent_group="right_arm"/>
+
+    <!-- Virtual joint -->
+    <virtual_joint name="virtual_joint" type="fixed" parent_frame="world" child_link="torso_link"/>
+
+    <!-- Allowed Collision Matrix: adjacent links only (inter-arm collision checking remains ENABLED) -->
+    <disable_collisions link1="left_arm_base_link" link2="right_arm_base_link" reason="Adjacent"/>
+
+    <!-- Left arm adjacent links -->
+    <disable_collisions link1="left_arm_base_link" link2="left_shoulder_pitch_link" reason="Adjacent"/>
+    <disable_collisions link1="left_shoulder_pitch_link" link2="left_shoulder_yaw_link" reason="Adjacent"/>
+    <disable_collisions link1="left_shoulder_yaw_link" link2="left_shoulder_roll_link" reason="Adjacent"/>
+    <disable_collisions link1="left_shoulder_roll_link" link2="left_elbow_pitch_link" reason="Adjacent"/>
+    <disable_collisions link1="left_elbow_pitch_link" link2="left_wrist_roll_link" reason="Adjacent"/>
+    <disable_collisions link1="left_wrist_roll_link" link2="left_gripper_base" reason="Adjacent"/>
+    <disable_collisions link1="left_gripper_base" link2="left_left_finger" reason="Adjacent"/>
+    <disable_collisions link1="left_gripper_base" link2="left_right_finger" reason="Adjacent"/>
+
+    <!-- Right arm adjacent links -->
+    <disable_collisions link1="right_arm_base_link" link2="right_shoulder_pitch_link" reason="Adjacent"/>
+    <disable_collisions link1="right_shoulder_pitch_link" link2="right_shoulder_yaw_link" reason="Adjacent"/>
+    <disable_collisions link1="right_shoulder_yaw_link" link2="right_shoulder_roll_link" reason="Adjacent"/>
+    <disable_collisions link1="right_shoulder_roll_link" link2="right_elbow_pitch_link" reason="Adjacent"/>
+    <disable_collisions link1="right_elbow_pitch_link" link2="right_wrist_roll_link" reason="Adjacent"/>
+    <disable_collisions link1="right_wrist_roll_link" link2="right_gripper_base" reason="Adjacent"/>
+    <disable_collisions link1="right_gripper_base" link2="right_left_finger" reason="Adjacent"/>
+    <disable_collisions link1="right_gripper_base" link2="right_right_finger" reason="Adjacent"/>
+</robot>

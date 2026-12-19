@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="detroit_dual_arm">
+    <xacro:arg name="initial_positions_file" default="initial_positions.yaml" />
+    <xacro:arg name="use_sim" default="false" />
+    <xacro:arg name="effort_mode" default="false" />
+
+    <!-- Import detroit_dual_arm urdf file (root link: torso_link) -->
+    <xacro:include filename="$(find detroit_arm_description)/urdf/detroit_dual_arm.urdf.xacro" />
+
+    <!-- In Gazebo simulation, anchor torso_link above the ground plane to prevent DART triangle-mesh stall -->
+    <xacro:if value="$(arg use_sim)">
+        <link name="world" />
+        <joint name="world_fixed_joint" type="fixed">
+            <origin xyz="0 0 1.0" rpy="0 0 0" />
+            <parent link="world" />
+            <child link="torso_link" />
+        </joint>
+    </xacro:if>
+
+    <!-- Select controller config based on effort_mode -->
+    <xacro:property name="controllers_yaml"
+        value="${'ros2_controllers_effort.yaml' if '$(arg effort_mode)'.lower() == 'true' else 'ros2_controllers.yaml'}" />
+
+    <!-- Import ros2_control xacro -->
+    <xacro:include filename="detroit_dual_arm.ros2_control.xacro" />
+
+    <xacro:detroit_dual_arm_ros2_control
+        name="DetroitDualArmSystem"
+        initial_positions_file="$(arg initial_positions_file)"
+        use_sim="$(arg use_sim)"
+        effort_mode="$(arg effort_mode)"
+        controllers_file="$(find detroit_dual_arm_moveit_config)/config/${controllers_yaml}" />
+</robot>
