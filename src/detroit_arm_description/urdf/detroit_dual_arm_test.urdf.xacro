@@ -8,9 +8,10 @@
   offset are single-line tweaks when the real torso CAD dimensions are known.
 
   Both arms reuse the same STL files without mirroring. The right arm uses
-  joint offsets on asymmetric joints (shoulder_yaw, elbow_pitch, wrist_pitch)
-  to achieve a visually correct right-arm orientation; adjust these
-  interactively in the joint_state_publisher_gui sliders.
+  the `flip_shoulder="true"` parameter on the arm macro, which rotates the
+  shoulder pitch and yaw joints by π around +Z so both motors face inward
+  toward the torso and both arms extend forward (+X). No joint offsets are
+  needed for the visual orientation.
 
   This is a TEST assembly only - not for production use.
   The single-arm assembly (detroit_arm_assembly.urdf.xacro) remains
@@ -47,7 +48,7 @@
   <!-- ===================================================================
        Right Arm (-Y side in REP-103)
        =================================================================== -->
-  <xacro:detroit_arm prefix="right_" />
+  <xacro:detroit_arm prefix="right_" flip_shoulder="true" />
   <xacro:detroit_gripper prefix="right_" parent="right_flange">
     <origin xyz="0 0 0" rpy="0 0 0" />
   </xacro:detroit_gripper>

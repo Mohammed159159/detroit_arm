@@ -12,7 +12,7 @@
   REP-199 frames (flange, tool0); STL filenames remain unchanged.
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
-  <xacro:macro name="detroit_arm" params="prefix">
+  <xacro:macro name="detroit_arm" params="prefix flip_shoulder:=false">
   <link
     name="${prefix}torso_arm_mount_link" />
   <joint
@@ -118,13 +118,13 @@
     type="revolute">
     <origin
       xyz="0 -0.034351314016 0"
-      rpy="1.570796326795 0.316705328104 3.141592653590" />
+      rpy="1.570796326795 0.316705328104 ${0.0 if flip_shoulder else 3.141592653590}" />
     <parent
       link="${prefix}arm_base_link" />
     <child
       link="${prefix}shoulder_pitch_link" />
     <axis
-      xyz="0 0 1" />
+      xyz="0 0 ${-1 if flip_shoulder else 1}" />
     <limit
       lower="-1.571"
       upper="1.571"
@@ -178,18 +178,19 @@
     type="revolute">
     <origin
       xyz="7.7851e-05 -0.00023757 -0.08225"
-      rpy="-1.570728904790 -1.553828235901 -2.824956392686" />
+      rpy="${'1.570728904790 1.553828235901 0.316636260904' if flip_shoulder else '-1.570728904790 -1.553828235901 -2.824956392686'}" />
     <parent
       link="${prefix}shoulder_pitch_link" />
     <child
       link="${prefix}shoulder_yaw_link" />
     <axis
       xyz="0 0 1" />
-    <limit
-      lower="-0.4"
-      upper="2.618"
-      effort="20.0"
-      velocity="18.8" />
+    <xacro:if value="${flip_shoulder}">
+      <limit lower="-2.618" upper="0.4" effort="20.0" velocity="18.8" />
+    </xacro:if>
+    <xacro:unless value="${flip_shoulder}">
+      <limit lower="-0.4" upper="2.618" effort="20.0" velocity="18.8" />
+    </xacro:unless>
   </joint>
   <link
     name="${prefix}shoulder_roll_link">
