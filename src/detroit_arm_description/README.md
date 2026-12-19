@@ -246,9 +246,9 @@ URDF preserves the zero pose.
 | `torso_base_joint` | fixed | - | `torso_arm_mount_link` -> `arm_base_link` | `0 0 0` | `0 0 0` | identity now: `torso_arm_mount_link` shares the `arm_base_link` mount frame; edit this joint to mount on a torso later, see below |
 | `shoulder_pitch_joint` | revolute | `0 0 1` | `arm_base_link` -> `shoulder_pitch_link` | `0 -0.034351314016 0` | `1.570796326795 0.316705328104 3.141592653590` | J1; Pitch; axis maps to `arm_base_link` `+Y` (mounting-face normal) |
 | `shoulder_yaw_joint` | revolute | `0 0 1` | `shoulder_pitch_link` -> `shoulder_yaw_link` | `7.7851e-05 -0.00023757 -0.08225` | `-1.570728904790 -1.553828235901 -2.824956392686` | J2; axis is the `f1` (x) axis -> Yaw |
-| `shoulder_roll_joint` | revolute | `0 0 1` | `shoulder_yaw_link` -> `shoulder_roll_link` | `-0.00010241 0.13145 0.00025` | `1.570808624285 1.437503323518 0.000808131592` | J3; axis is the upper-arm / `f3` (z) axis -> Roll |
+| `shoulder_roll_joint` | revolute | `0 0 1` | `shoulder_yaw_link` -> `shoulder_roll_link` | `-0.00010241 0.13145 0.00025` | `1.990453775377 1.570792315679 0.420453391764` | J3; axis is the upper-arm / `f3` (z) axis -> Roll (zero-pose calibration) |
 | `elbow_pitch_joint` | revolute | `0 0 1` | `shoulder_roll_link` -> `elbow_pitch_link` | `0 0.0036988 -0.15465` | `3.141592502205 1.570796037083 1.570792513645` | J4; Pitch |
-| `wrist_roll_joint` | revolute | `0 0 -1` | `elbow_pitch_link` -> `wrist_roll_link` | `0.061 0 0.0037019` | `1.570803429841 -1.027300797713 1.570790247253` | J5; rotates about the forearm long axis -> Roll |
+| `wrist_roll_joint` | revolute | `0 0 -1` | `elbow_pitch_link` -> `wrist_roll_link` | `0.061 0 0.0037019` | `1.570803363561 -1.021599999989 1.570790324825` | J5; rotates about the forearm long axis -> Roll (zero-pose calibration) |
 | `wrist_pitch_joint` | revolute | `0 0 1` | `wrist_roll_link` -> `flange` | `-0.0025589 -0.0015659 0.184` | `-3.141592581435 -1.570792653590 0.549196254640` | J6; Pitch; ends at massless REP-199 `flange` (`+X` out) |
 | `tool0_joint` | fixed | - | `flange` -> `tool0` | `0 0 0` | `0 1.570796326795 0` | permanent controller null-tool frame; `+Z` out along `flange` `+X`, massless |
 | `gripper_mount_joint` | fixed | - | `flange` -> `gripper_base` | `0 0 0` | `0 0 0` | swappable gripper macro mount flush on `flange` |

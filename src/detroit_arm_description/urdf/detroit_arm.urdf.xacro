@@ -401,10 +401,10 @@
       velocity="27.2" />
   </joint>
   <!-- REP-199 permanent arm interface frames (massless).
-       flange gets a tiny simulation-only inertia so wrist_pitch_joint
+       flange gets a tiny simulation-only inertia (1 g, diag 1e-6 kg*m^2)
+       added via URDF fixed-joint lumping so wrist_pitch_joint
        doesn't drive a zero-mass child in physics engines (Gazebo/Isaac Sim).
-       Mass = 1 g, diagonal inertia = 1e-6 kg*m^2; overridden to zero by
-       gripper macro when a real end-effector is attached. -->
+       The gripper macro overrides this to zero kg when a real end-effector is attached. -->
   <link
     name="${prefix}flange">
     <inertial>
