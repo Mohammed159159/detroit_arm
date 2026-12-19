@@ -72,7 +72,7 @@
     </collision>
   </link>
   <link
-    name="shoulder_roll_motor">
+    name="shoulder_pitch_link">
     <inertial>
       <origin
         xyz="-0.000875570947825866 0.00324748609434369 -0.0726125225307826"
@@ -120,7 +120,7 @@
     <parent
       link="arm_base_link" />
     <child
-      link="shoulder_roll_motor" />
+      link="shoulder_pitch_link" />
     <axis
       xyz="0 0 1" />
     <limit
@@ -130,7 +130,7 @@
       velocity="18.8" />
   </joint>
   <link
-    name="roll_part">
+    name="shoulder_yaw_link">
     <inertial>
       <!-- Rotated by Ry(pi) in link frame: (x, y, z) -> (-x, y, -z);
            ixy and iyz flip sign; keeping rpy="0 0 0" avoids parser edge cases. -->
@@ -178,9 +178,9 @@
       xyz="7.7851e-05 -0.00023757 -0.08225"
       rpy="-1.570728904790 -1.553828235901 -2.824956392686" />
     <parent
-      link="shoulder_roll_motor" />
+      link="shoulder_pitch_link" />
     <child
-      link="roll_part" />
+      link="shoulder_yaw_link" />
     <axis
       xyz="0 0 1" />
     <limit
@@ -190,7 +190,7 @@
       velocity="18.8" />
   </joint>
   <link
-    name="shoulder_yaw_motor">
+    name="shoulder_roll_link">
     <inertial>
       <origin
         xyz="-0.00155940750092871 0.000849856185275458 -0.0650518044694222"
@@ -236,9 +236,9 @@
       xyz="-0.00010241 0.13145 0.00025"
       rpy="1.570808624285 1.437503323518 0.000808131592" />
     <parent
-      link="roll_part" />
+      link="shoulder_yaw_link" />
     <child
-      link="shoulder_yaw_motor" />
+      link="shoulder_roll_link" />
     <axis
       xyz="0 0 1" />
     <limit
@@ -248,7 +248,7 @@
       velocity="20.9" />
   </joint>
   <link
-    name="wrist_roll_motor">
+    name="elbow_pitch_link">
     <inertial>
       <origin
         xyz="0.0565604376430084 -1.56610642689237E-05 -0.00151798016031651"
@@ -294,9 +294,9 @@
       xyz="0 0.0036988 -0.15465"
       rpy="3.141592502205 1.570796037083 1.570792513645" />
     <parent
-      link="shoulder_yaw_motor" />
+      link="shoulder_roll_link" />
     <child
-      link="wrist_roll_motor" />
+      link="elbow_pitch_link" />
     <axis
       xyz="0 0 1" />
     <limit
@@ -306,7 +306,7 @@
       velocity="20.9" />
   </joint>
   <link
-    name="wrist_pitch_motor">
+    name="wrist_roll_link">
     <inertial>
       <origin
         xyz="-0.00191948860276038 -0.00127042181239687 0.159602744027794"
@@ -352,9 +352,9 @@
       xyz="0.061 0 0.0037019"
       rpy="1.570803429841 -1.027300797713 1.570790247253" />
     <parent
-      link="wrist_roll_motor" />
+      link="elbow_pitch_link" />
     <child
-      link="wrist_pitch_motor" />
+      link="wrist_roll_link" />
     <axis
       xyz="0 0 -1" />
     <limit
@@ -364,7 +364,7 @@
       velocity="10.6" />
   </joint>
   <link
-    name="gripper_base">
+    name="gripper_base_link">
     <inertial>
       <origin
         xyz="0.0502190632798733 -0.0366629515133728 0.00144450786961475"
@@ -410,9 +410,9 @@
       xyz="-0.0025589 -0.0015659 0.184"
       rpy="-1.570801943272 -0.857929459993 -1.021595751191" />
     <parent
-      link="wrist_pitch_motor" />
+      link="wrist_roll_link" />
     <child
-      link="gripper_base" />
+      link="gripper_base_link" />
     <axis
       xyz="0 0 1" />
     <limit
@@ -422,7 +422,7 @@
       velocity="27.2" />
   </joint>
   <link
-    name="left_finger">
+    name="left_finger_link">
     <inertial>
       <origin
         xyz="-0.0393493176787213 0.00284709847367237 0.000264144425397461"
@@ -468,9 +468,9 @@
       xyz="0.074466 -0.064378 -0.026274"
       rpy="1.570801296013 -0.752519330054 2.428697182066" />
     <parent
-      link="gripper_base" />
+      link="gripper_base_link" />
     <child
-      link="left_finger" />
+      link="left_finger_link" />
     <axis
       xyz="0 0 1" />
     <limit
@@ -480,7 +480,7 @@
       velocity="20.9" />
   </joint>
   <link
-    name="right_finger">
+    name="right_finger_link">
     <inertial>
       <origin
         xyz="-0.038661091170529 -0.00351483675600812 0.000232258371292648"
@@ -526,9 +526,9 @@
       xyz="0.074544 -0.064445 0.024209"
       rpy="1.570801177238 0.720849330054 2.428703738127" />
     <parent
-      link="gripper_base" />
+      link="gripper_base_link" />
     <child
-      link="right_finger" />
+      link="right_finger_link" />
     <axis
       xyz="0 0 -1" />
     <limit

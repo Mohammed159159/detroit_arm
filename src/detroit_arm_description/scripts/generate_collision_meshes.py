@@ -33,7 +33,9 @@ except ImportError:  # pragma: no cover - helpful error for optional tooling
     )
 
 
-# Target triangle budgets per link. Chosen to keep surface error around a few
+# Target triangle budgets keyed by mesh stem. Mesh/STL filenames stay unchanged
+# even when link frame names change.
+# Chosen to keep surface error around a few
 # millimetres while cutting the total collision triangle count by ~97%.
 TARGET_TRIANGLES = {
     "base_link": 1500,

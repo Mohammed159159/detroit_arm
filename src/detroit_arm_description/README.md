@@ -77,15 +77,33 @@ python3 src/detroit_arm_description/scripts/derive_joint_limits.py
 ```
 torso_arm_mount_link                       <- massless root link (no inertia)
 └─[torso_base_joint, fixed, identity]─> arm_base_link
-   └─[shoulder_pitch_joint]─> shoulder_roll_motor
-      └─[shoulder_yaw_joint]─> roll_part
-         └─[shoulder_roll_joint]─> shoulder_yaw_motor
-            └─[elbow_pitch_joint]─> wrist_roll_motor
-               └─[wrist_roll_joint]─> wrist_pitch_motor
-                  └─[wrist_pitch_joint]─> gripper_base
-                     ├─[left_finger_joint]──────────────> left_finger
-                     └─[right_finger_joint, mimic ×1]───> right_finger
+   └─[shoulder_pitch_joint]─> shoulder_pitch_link
+      └─[shoulder_yaw_joint]─> shoulder_yaw_link
+         └─[shoulder_roll_joint]─> shoulder_roll_link
+            └─[elbow_pitch_joint]─> elbow_pitch_link
+               └─[wrist_roll_joint]─> wrist_roll_link
+                  └─[wrist_pitch_joint]─> gripper_base_link
+                     ├─[left_finger_joint]──────────────> left_finger_link
+                     └─[right_finger_joint, mimic ×1]───> right_finger_link
 ```
+
+### Link frames
+
+Each movable link is named after its incoming (driving) joint, while the CAD
+mesh filenames stay unchanged:
+
+| Current link name | Incoming joint | Mesh file (unchanged) | Frame sits on |
+| :-- | :-- | :-- | :-- |
+| `torso_arm_mount_link` | (root) | - | massless global root |
+| `arm_base_link` | `torso_base_joint` (fixed) | `base_link.STL` | shoulder plate / pitch-axis intersection |
+| `shoulder_pitch_link` | `shoulder_pitch_joint` | `shoulder_roll_motor.STL` | shoulder pitch motor axis |
+| `shoulder_yaw_link` | `shoulder_yaw_joint` | `roll_part.STL` | shoulder yaw motor axis |
+| `shoulder_roll_link` | `shoulder_roll_joint` | `shoulder_yaw_motor.STL` | shoulder roll (upper-arm) motor axis |
+| `elbow_pitch_link` | `elbow_pitch_joint` | `wrist_roll_motor.STL` | elbow pitch motor axis |
+| `wrist_roll_link` | `wrist_roll_joint` | `wrist_pitch_motor.STL` | wrist roll (forearm) motor axis |
+| `gripper_base_link` | `wrist_pitch_joint` | `gripper_base.STL` | wrist pitch motor axis / gripper base |
+| `left_finger_link` | `left_finger_joint` | `left_finger.STL` | left finger hinge axis |
+| `right_finger_link` | `right_finger_joint` (mimic) | `right_finger.STL` | right finger hinge axis |
 
 ### Global frame (REP-103) and shoulder mounting face
 
@@ -150,14 +168,14 @@ URDF preserves the zero pose.
 | Joint | Type | Axis (local) | Parent -> Child | Origin xyz (m) | Origin rpy (rad) | Notes |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
 | `torso_base_joint` | fixed | - | `torso_arm_mount_link` -> `arm_base_link` | `0 0 0` | `0 0 0` | identity now: `torso_arm_mount_link` shares the `arm_base_link` mount frame; edit this joint to mount on a torso later, see below |
-| `shoulder_pitch_joint` | revolute | `0 0 1` | `arm_base_link` -> `shoulder_roll_motor` | `0 -0.034351314016 0` | `1.570796326795 0.316705328104 3.141592653590` | J1; Pitch; axis maps to `arm_base_link` `+Y` (mounting-face normal) |
-| `shoulder_yaw_joint` | revolute | `0 0 1` | `shoulder_roll_motor` -> `roll_part` | `7.7851e-05 -0.00023757 -0.08225` | `-1.570728904790 -1.553828235901 -2.824956392686` | J2; axis is the `f1` (x) axis -> Yaw |
-| `shoulder_roll_joint` | revolute | `0 0 1` | `roll_part` -> `shoulder_yaw_motor` | `-0.00010241 0.13145 0.00025` | `1.570808624285 1.437503323518 0.000808131592` | J3; axis is the upper-arm / `f3` (z) axis -> Roll |
-| `elbow_pitch_joint` | revolute | `0 0 1` | `shoulder_yaw_motor` -> `wrist_roll_motor` | `0 0.0036988 -0.15465` | `3.141592502205 1.570796037083 1.570792513645` | J4; Pitch |
-| `wrist_roll_joint` | revolute | `0 0 -1` | `wrist_roll_motor` -> `wrist_pitch_motor` | `0.061 0 0.0037019` | `1.570803429841 -1.027300797713 1.570790247253` | J5; rotates about the forearm long axis -> Roll |
-| `wrist_pitch_joint` | revolute | `0 0 1` | `wrist_pitch_motor` -> `gripper_base` | `-0.0025589 -0.0015659 0.184` | `-1.570801943272 -0.857929459993 -1.021595751191` | J6; Pitch |
-| `left_finger_joint` | revolute | `0 0 1` | `gripper_base` -> `left_finger` | `0.074466 -0.064378 -0.026274` | `1.570801296013 -0.752519330054 2.428697182066` | `q = 0` is open; negative `q` closes (provisional limit, see [Joint limits](#joint-limits)) |
-| `right_finger_joint` | revolute | `0 0 -1` | `gripper_base` -> `right_finger` | `0.074544 -0.064445 0.024209` | `1.570801177238 0.720849330054 2.428703738127` | `<mimic joint="left_finger_joint" multiplier="1" offset="0"/>`; same limits as left finger |
+| `shoulder_pitch_joint` | revolute | `0 0 1` | `arm_base_link` -> `shoulder_pitch_link` | `0 -0.034351314016 0` | `1.570796326795 0.316705328104 3.141592653590` | J1; Pitch; axis maps to `arm_base_link` `+Y` (mounting-face normal) |
+| `shoulder_yaw_joint` | revolute | `0 0 1` | `shoulder_pitch_link` -> `shoulder_yaw_link` | `7.7851e-05 -0.00023757 -0.08225` | `-1.570728904790 -1.553828235901 -2.824956392686` | J2; axis is the `f1` (x) axis -> Yaw |
+| `shoulder_roll_joint` | revolute | `0 0 1` | `shoulder_yaw_link` -> `shoulder_roll_link` | `-0.00010241 0.13145 0.00025` | `1.570808624285 1.437503323518 0.000808131592` | J3; axis is the upper-arm / `f3` (z) axis -> Roll |
+| `elbow_pitch_joint` | revolute | `0 0 1` | `shoulder_roll_link` -> `elbow_pitch_link` | `0 0.0036988 -0.15465` | `3.141592502205 1.570796037083 1.570792513645` | J4; Pitch |
+| `wrist_roll_joint` | revolute | `0 0 -1` | `elbow_pitch_link` -> `wrist_roll_link` | `0.061 0 0.0037019` | `1.570803429841 -1.027300797713 1.570790247253` | J5; rotates about the forearm long axis -> Roll |
+| `wrist_pitch_joint` | revolute | `0 0 1` | `wrist_roll_link` -> `gripper_base_link` | `-0.0025589 -0.0015659 0.184` | `-1.570801943272 -0.857929459993 -1.021595751191` | J6; Pitch |
+| `left_finger_joint` | revolute | `0 0 1` | `gripper_base_link` -> `left_finger_link` | `0.074466 -0.064378 -0.026274` | `1.570801296013 -0.752519330054 2.428697182066` | `q = 0` is open; negative `q` closes (provisional limit, see [Joint limits](#joint-limits)) |
+| `right_finger_joint` | revolute | `0 0 -1` | `gripper_base_link` -> `right_finger_link` | `0.074544 -0.064445 0.024209` | `1.570801177238 0.720849330054 2.428703738127` | `<mimic joint="left_finger_joint" multiplier="1" offset="0"/>`; same limits as left finger |
 
 ### Joint limits
 
@@ -188,12 +206,12 @@ automated by `scripts/derive_joint_limits.py` (see
 | Joint | first contact, negative | first contact, positive | contact pair |
 | :-- | :-- | :-- | :-- |
 | `shoulder_pitch_joint` | none in ±π | none in ±π | - |
-| `shoulder_yaw_joint` | -0.502 rad (-28.8°) | none in ±π | `arm_base_link` – `shoulder_yaw_motor` |
+| `shoulder_yaw_joint` | -0.502 rad (-28.8°) | none in ±π | `arm_base_link` – `shoulder_roll_link` |
 | `shoulder_roll_joint` | none in ±π | none in ±π | - |
-| `elbow_pitch_joint` | -2.82 rad (-161°) | +2.83 rad (+162°) | `roll_part` – `wrist_pitch_motor` (neg); `shoulder_yaw_motor` – `wrist_pitch_motor` (pos) |
+| `elbow_pitch_joint` | -2.82 rad (-161°) | +2.83 rad (+162°) | `shoulder_yaw_link` – `wrist_roll_link` (neg); `shoulder_roll_link` – `wrist_roll_link` (pos) |
 | `wrist_roll_joint` | none in ±π | none in ±π | - |
-| `wrist_pitch_joint` | -2.98 rad (-171°) | +2.98 rad (+171°) | `wrist_pitch_motor` – finger |
-| fingers (mimic) | ≈ -0.83 rad (-48°) | ≈ +0.50 rad (+29°) | finger – finger in both directions; the next `wrist_pitch_motor` contact is ≈ +2.32 rad, only after the fingers separate again |
+| `wrist_pitch_joint` | -2.98 rad (-171°) | +2.98 rad (+171°) | `wrist_roll_link` – finger |
+| fingers (mimic) | ≈ -0.83 rad (-48°) | ≈ +0.50 rad (+29°) | finger – finger in both directions; the next `wrist_roll_link` contact is ≈ +2.32 rad, only after the fingers separate again |
 
 How the URDF values were chosen from that:
 
@@ -287,12 +305,12 @@ the URDF, CSV, and `config/joint_names_detroit_arm.yaml`.
 convention and keep their names. The wrist stays 2-DoF (roll + pitch, no yaw),
 matching the control guides.
 
-**Link and mesh names are unchanged** (historical SolidWorks export names):
-`shoulder_roll_motor` is the link between `shoulder_pitch_joint` and
-`shoulder_yaw_joint`, and `shoulder_yaw_motor` is the link between
-`shoulder_roll_joint` and `elbow_pitch_joint`. Only joints are named by the
-motion convention; links/meshes keep their CAD part names so they stay
-recognisable in the SolidWorks export.
+**Link names follow the incoming joint** (`<segment>_<axis>_link`):
+`shoulder_pitch_link` is the link between `shoulder_pitch_joint` and
+`shoulder_yaw_joint`, and `shoulder_roll_link` is the link between
+`shoulder_roll_joint` and `elbow_pitch_joint` (see [Link frames](#link-frames)).
+Mesh filenames keep their CAD part names so they stay recognisable in the
+SolidWorks export and existing `package://...meshes/*.STL` paths stay valid.
 
 ### Straight zero reference (q = 0, open gripper)
 
@@ -315,7 +333,7 @@ g_local = normalize([0.074505, -0.0644115, 0])
 ```
 
 `[0.074505, -0.0644115, -0.0010325]` is the midpoint between the two finger
-pivot origins in `gripper_base`; projecting it onto the gripper opening plane
+pivot origins in `gripper_base_link`; projecting it onto the gripper opening plane
 (z = 0) gives the approach direction `g_local`. The gripper has no separate
 TCP/tool link yet, so this is the geometric proxy for its approach axis.
 
@@ -560,6 +578,11 @@ old→new rotation columns are listed in
 
 ## Renamed from the SolidWorks export (typo + semantics fixes)
 
+Link names in the historical notes below use their current names; the export
+originally called them `shoulder_roll_motor`, `roll_part`, `shoulder_yaw_motor`,
+`wrist_roll_motor`, `wrist_pitch_motor`, `gripper_base`, `left_finger` and
+`right_finger` (mesh filenames remain unchanged).
+
 | Old name | New name | Kind | Reason |
 | :-- | :-- | :-- | :-- |
 | `shoulder_pich_joint` | `shoulder_pitch_joint` | joint | `pich` typo |
@@ -568,33 +591,33 @@ old→new rotation columns are listed in
 | `elpow_joint` | `elbow_pitch_joint` | joint | `elpow` typo, matches `<segment>_<axis>_joint` convention |
 | `wrest_yaw_joint` | `wrist_roll_joint` | joint | `wrest` typo **and `yaw` is wrong** - the axis is anti-parallel to the 18.5 cm forearm link's long axis (dot = -0.999), so this joint rotates about the forearm: it is a **roll** (consistent with the control guide's "Wrist ... Roll", 2-DoF wrist without wrist yaw) |
 | `wrest_pich_joint` | `wrist_pitch_joint` | joint | `wrest` / `pich` typos |
-| `wrest_yaw_motor` (+ mesh) | `wrist_roll_motor` | link + mesh | `wrest` typo |
-| `wrest_pich_motor` (+ mesh) | `wrist_pitch_motor` | link + mesh | `wrest` / `pich` typos |
-| `gripepr_base` (+ mesh) | `gripper_base` | link + mesh | `gripepr` typo |
-| `right_finger_mimk` (+ mesh) | `right_finger` | link + mesh | `mimk` typo; symmetric with `left_finger` |
+| `wrest_yaw_motor` (mesh `wrist_roll_motor.STL`) | `elbow_pitch_link` | link | `wrest` typo; renamed to incoming `elbow_pitch_joint` |
+| `wrest_pich_motor` (mesh `wrist_pitch_motor.STL`) | `wrist_roll_link` | link | `wrest` / `pich` typos; renamed to incoming `wrist_roll_joint` |
+| `gripepr_base` (mesh `gripper_base.STL`) | `gripper_base_link` | link | `gripepr` typo; renamed to gripper base |
+| `right_finger_mimk` (mesh `right_finger.STL`) | `right_finger_link` | link | `mimk` typo; renamed to incoming `right_finger_joint` |
 
 `urdf/detroit_arm.csv` (the SolidWorks exporter metadata) was updated with the
-same names and mesh filenames, and its `right_finger` row was updated to the
-re-parented origin below.
+same joint names and mesh filenames, and its right-finger row was updated to
+the re-parented origin below.
 
 ### Mimic joint
 
-The SolidWorks exporter chained the right finger **as a child of `left_finger`**
-(`parent=left_finger`, origin `0.0078475 0.049869 0`). That is wrong for a
+The SolidWorks exporter chained the right finger **as a child of `left_finger_link`**
+(`parent=left_finger_link`, origin `0.0078475 0.049869 0`). That is wrong for a
 mimic: the right finger would orbit the left finger's pivot and rotate twice
 (parent rotation + mimic rotation).
 
 Applied:
 
-* `right_finger_joint` re-parented to **`gripper_base`**.
+* `right_finger_joint` re-parented to **`gripper_base_link`**.
 * At the original CAD zero, the re-parented joint origin was
   `xyz="0.074544 -0.064445 0.024209"`, `rpy="1.5708 0.12646 2.428701"`
-  (identical zero-pose geometry; pivots 5.05 cm apart along `gripper_base` z).
+  (identical zero-pose geometry; pivots 5.05 cm apart along `gripper_base_link` z).
   The straight-zero rebase below shifts this joint's `rpy` again; the current
   value is in the joint table above (`xyz` is unchanged).
 * Added `<mimic joint="left_finger_joint" multiplier="1" offset="0"/>`.
   The two finger axes are anti-parallel (`(0.654, 0.756, 0)` vs
-  `(-0.654, -0.756, 0)` in `gripper_base`), so **multiplier `1`** produces a
+  `(-0.654, -0.756, 0)` in `gripper_base_link`), so **multiplier `1`** produces a
   symmetric mirror motion; `multiplier="-1"` was tested and is asymmetric
   (15.5 mm mirror error vs 0.4 mm).
 * With the straight-zero offsets, `q = 0` is the **open** position (see
@@ -613,9 +636,9 @@ the mimic handled in the hardware interface).
 > package paths themselves; run them from the workspace root or the package
 > directory (see [URDF maintenance workflow](docs/URDF_WORKFLOW.md)).
 
-### Link-frame orientation fix: `roll_part`
+### Link-frame orientation fix: `shoulder_yaw_link`
 
-The CAD export left the `roll_part` link frame 180° about its local Y-axis
+The CAD export left the `shoulder_yaw_link` link frame 180° about its local Y-axis
 from the physical part: the lower mounting tab sat on the `-Z` stator face
 instead of the `+Z` spoked rotor face. The fix rotates the link's geometry by
 `Ry(π)` **without touching any joint**:
@@ -631,10 +654,10 @@ instead of the `+Z` spoked rotor face. The fix rotates the link's geometry by
 * Because no `<joint>` origin, axis or limit changed, all downstream link
   frames are identical (Pinocchio link placements match the pre-fix URDF
   exactly) and the straight-zero metrics are unchanged.
-* The `roll_part` collision mesh moves in the link frame, so the CAD
+* The `shoulder_yaw_link` collision mesh moves in the link frame, so the CAD
   self-contact sweep was re-run. Only the elbow-pitch boundaries moved:
-  `-2.817 rad` (`roll_part` – `wrist_pitch_motor`) and `+2.829 rad`
-  (`shoulder_yaw_motor` – `wrist_pitch_motor`). The `shoulder_yaw` sweep
+  `-2.817 rad` (`shoulder_yaw_link` – `wrist_roll_link`) and `+2.829 rad`
+  (`shoulder_roll_link` – `wrist_roll_link`). The `shoulder_yaw` sweep
   (`-0.502 rad` against `arm_base_link`, no positive contact), all other joint
   boundaries, and the `verify_description.py --samples 1500` result
   (0 collisions, 4.30 mm min clearance) are unchanged.
@@ -642,8 +665,8 @@ instead of the `+Z` spoked rotor face. The fix rotates the link's geometry by
   positive joint values still move the arm the same way.
 
 Visual check in RViz2: enable both **Visual Enabled** and **Collision Enabled**
-in the `RobotModel` display; `roll_part` should sit flush on the spoked rotor
-face with its upper collar concentric with `shoulder_yaw_motor`.
+in the `RobotModel` display; `shoulder_yaw_link` should sit flush on the spoked rotor
+face with its upper collar concentric with `shoulder_roll_link`.
 
 ### Collision meshes
 
@@ -656,14 +679,14 @@ not have to load and collide ~370k triangles (17.7 MB, dominated by the 13 MB
 | Link | Visual tris | Collision tris | Max surface dev. | 95th pct | Collision file |
 | :-- | --: | --: | --: | --: | --: |
 | `arm_base_link` | 14,322 | 1,499 | 2.33 mm | 1.20 mm | 73 KB |
-| `shoulder_roll_motor` | 17,334 | 1,800 | 2.49 mm | 1.23 mm | 88 KB |
-| `roll_part` | 4,520 | 800 | 1.46 mm | 0.49 mm | 39 KB |
-| `shoulder_yaw_motor` | 252,372 | 4,000 | 5.63 mm | 2.02 mm | 195 KB |
-| `wrist_roll_motor` | 11,370 | 1,199 | 1.84 mm | 0.92 mm | 59 KB |
-| `wrist_pitch_motor` | 16,842 | 2,000 | 4.55 mm | 0.92 mm | 98 KB |
-| `gripper_base` | 41,526 | 2,399 | 1.93 mm | 1.30 mm | 117 KB |
-| `left_finger` | 6,386 | 599 | 1.09 mm | 0.57 mm | 29 KB |
-| `right_finger` | 5,818 | 600 | 1.01 mm | 0.35 mm | 29 KB |
+| `shoulder_pitch_link` | 17,334 | 1,800 | 2.49 mm | 1.23 mm | 88 KB |
+| `shoulder_yaw_link` | 4,520 | 800 | 1.46 mm | 0.49 mm | 39 KB |
+| `shoulder_roll_link` | 252,372 | 4,000 | 5.63 mm | 2.02 mm | 195 KB |
+| `elbow_pitch_link` | 11,370 | 1,199 | 1.84 mm | 0.92 mm | 59 KB |
+| `wrist_roll_link` | 16,842 | 2,000 | 4.55 mm | 0.92 mm | 98 KB |
+| `gripper_base_link` | 41,526 | 2,399 | 1.93 mm | 1.30 mm | 117 KB |
+| `left_finger_link` | 6,386 | 599 | 1.09 mm | 0.57 mm | 29 KB |
+| `right_finger_link` | 5,818 | 600 | 1.01 mm | 0.35 mm | 29 KB |
 | **Total** | **370,490** | **14,896 (4.0%)** | - | - | **728 KB** |
 
 Generated with VTK quadric decimation (volume preservation on, duplicate STL
@@ -680,7 +703,7 @@ The deviation is the maximum point-to-surface distance from the original
 visual mesh to the decimated collision mesh (not collision-padding safe to
 ignore): for contact-critical planning use a collision padding / safety
 margin of at least 5 mm, or raise the budgets. Some source CAD STLs are
-already open/non-manifold (`arm_base_link`, `shoulder_roll_motor` have open
+already open/non-manifold (`arm_base_link`, `shoulder_pitch_link` have open
 boundary edges; several links have multiple disjoint components); the
 decimated meshes preserve the same overall shape/component layout but are
 still triangle-mesh approximations, not convex decompositions. If FCL

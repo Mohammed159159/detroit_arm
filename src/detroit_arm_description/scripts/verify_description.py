@@ -216,7 +216,7 @@ def check_mimic_fingers(ctx, parsed: dict, rep: Report) -> None:
     distances = uc.all_pair_distances(ctx, q)
     gap = None
     for p in uc.geometry_pairs(ctx.model, ctx.geom):
-        if {p["link_a"], p["link_b"]} == {"left_finger", "right_finger"}:
+        if {p["link_a"], p["link_b"]} == {"left_finger_link", "right_finger_link"}:
             gap = distances[p["index"]]
     if gap is not None:
         rep.info(f"finger-finger min gap at lower limit ({lo:+.3f} rad): {gap * 1000:.2f} mm")

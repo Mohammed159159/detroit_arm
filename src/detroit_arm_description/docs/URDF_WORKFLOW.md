@@ -99,15 +99,36 @@ the URDF before loading the model; no source file is modified.
    * `wrest_yaw_joint` → `wrist_roll_joint` (the axis is anti-parallel to the
      forearm long axis; it is a roll)
    * `wrest_pich_joint` → `wrist_pitch_joint`
-   * `wrest_yaw_motor` → `wrist_roll_motor`
-   * `wrest_pich_motor` → `wrist_pitch_motor`
-   * `gripepr_base` → `gripper_base`
-   * `right_finger_mimk` → `right_finger`
+   * `wrest_yaw_motor` → `elbow_pitch_link` (mesh still `wrist_roll_motor.STL`)
+   * `wrest_pich_motor` → `wrist_roll_link` (mesh still `wrist_pitch_motor.STL`)
+   * `gripepr_base` → `gripper_base_link` (mesh still `gripper_base.STL`)
+   * `right_finger_mimk` → `right_finger_link` (mesh still `right_finger.STL`)
 
-   Link and mesh names keep the CAD part names; only joints follow the
-   Roll/Pitch/Yaw naming convention.
-4. Fix CAD link-frame orientation errors **without changing joint frames**.
-   The current case is `roll_part`, which is rotated `Ry(π)` (180° about the
+   Joints follow the Roll/Pitch/Yaw naming convention; meshes keep the CAD part
+   filenames.
+4. Rename each link frame after its incoming/driving joint while keeping the
+   STL filenames unchanged. Update the `<link name>` and all `<parent link>` /
+   `<child link>` references together:
+
+   | Current link name | Incoming joint | Unchanged mesh file |
+   | :-- | :-- | :-- |
+   | `torso_arm_mount_link` | (root) | - |
+   | `arm_base_link` | `torso_base_joint` (fixed) | `base_link.STL` |
+   | `shoulder_pitch_link` | `shoulder_pitch_joint` | `shoulder_roll_motor.STL` |
+   | `shoulder_yaw_link` | `shoulder_yaw_joint` | `roll_part.STL` |
+   | `shoulder_roll_link` | `shoulder_roll_joint` | `shoulder_yaw_motor.STL` |
+   | `elbow_pitch_link` | `elbow_pitch_joint` | `wrist_roll_motor.STL` |
+   | `wrist_roll_link` | `wrist_roll_joint` | `wrist_pitch_motor.STL` |
+   | `gripper_base_link` | `wrist_pitch_joint` | `gripper_base.STL` |
+   | `left_finger_link` | `left_finger_joint` | `left_finger.STL` |
+   | `right_finger_link` | `right_finger_joint` (mimic) | `right_finger.STL` |
+
+   Update any frame lookups in helper scripts (`urdf_common.py`,
+   `verify_description.py`) and the RViz fixed frame when these change; the
+   collision-mesh generator keys remain mesh stems. Verify the tree with
+   `check_urdf` (single chain `arm_base_link` → fingers, no broken links).
+5. Fix CAD link-frame orientation errors **without changing joint frames**.
+   The current case is `shoulder_yaw_link`, which is rotated `Ry(π)` (180° about the
    link-frame Y-axis) so its lower mounting tab sits on the `+Z` spoked rotor
    face rather than the `-Z` stator face:
    * apply the same rotation to the `<visual>` and `<collision>` origins
@@ -121,7 +142,7 @@ the URDF before loading the model; no source file is modified.
      Pinocchio comparison that all link-frame placements are unchanged;
    * because the collision mesh moves in the link frame, re-run
      `derive_joint_limits.py` and `verify_description.py` afterwards (after
-     the `roll_part` fix the elbow contacts are `-2.817 / +2.829 rad`; all
+     the `shoulder_yaw_link` fix the elbow contacts are `-2.817 / +2.829 rad`; all
      other boundaries and the 4.30 mm random-sample clearance are unchanged).
 
 ### Step 2 — Repair the root link, align the global frame with REP-103, and put `arm_base_link` on the shoulder mounting face
@@ -201,17 +222,17 @@ README tables/comments. Do not move downstream geometry relative to its links.
 
 ### Step 3 — Repair the mimic finger
 
-The SolidWorks export chained the right finger under `left_finger`. That is
+The SolidWorks export chained the right finger under `left_finger_link`. That is
 wrong for a mimic: the right finger would orbit the left pivot and receive the
 parent rotation as well as its own mimic rotation.
 
-1. Re-parent `right_finger_joint` to **`gripper_base`**.
+1. Re-parent `right_finger_joint` to **`gripper_base_link`**.
 2. Keep the joint origin that reproduces the same zero-pose geometry.
 3. Add the mimic relation:
    ```xml
    <mimic joint="left_finger_joint" multiplier="1" offset="0"/>
    ```
-   The two finger axes are anti-parallel in `gripper_base`, so multiplier `1`
+   The two finger axes are anti-parallel in `gripper_base_link`, so multiplier `1`
    gives symmetric motion. Multiplier `-1` is asymmetric (the verification
    script reports ~56.7 mm mirror error over the current range versus ~0.6 mm
    for `+1`).
@@ -235,7 +256,7 @@ g_local = normalize(project_z0(midpoint(left/right finger pivot origins)))
 ```
 
 `g_local` is the midpoint of the two finger joint origins expressed in
-`gripper_base`, projected onto the gripper opening plane (`z = 0`). The helper
+`gripper_base_link`, projected onto the gripper opening plane (`z = 0`). The helper
 reads it from the loaded URDF, so it follows a changed finger layout.
 
 The documented solve held the eyeballed `q1, q2, q3, q5` fixed and solved
@@ -337,10 +358,10 @@ Notes:
    touching at zero, and bisects the first contact. Current boundaries:
    * `shoulder_yaw`: `-0.502 rad` (contact with `arm_base_link`); no positive
      contact up to +π.
-   * `elbow_pitch`: `-2.817 / +2.829 rad` (`roll_part`/`shoulder_yaw_motor`
-     against `wrist_pitch_motor`); `wrist_pitch`: `-2.98 / +2.98 rad`.
+   * `elbow_pitch`: `-2.817 / +2.829 rad` (`shoulder_yaw_link`/`shoulder_roll_link`
+     against `wrist_roll_link`); `wrist_pitch`: `-2.98 / +2.98 rad`.
    * fingers (mimic): `-0.83 rad` closing and `+0.50 rad` opening; the next
-     finger-to-`wrist_pitch_motor` contact is ≈`+2.32 rad`, after the fingers
+     finger-to-`wrist_roll_link` contact is ≈`+2.32 rad`, after the fingers
      separate again.
    * `shoulder_pitch`, `shoulder_roll`, `wrist_roll`: no CAD self-contact in
      ±π.
@@ -439,6 +460,10 @@ Current state (single arm):
   identity, and `arm_base_link` origin is the shoulder mounting face centre with
   `+Y` = pitch axis / face normal, straight arm along
   `[0.99984222, -0.01776310, 0]` (`1.018 deg` right of `+X`).
+* Link frames are named after their incoming joints (`shoulder_pitch_link`,
+  `shoulder_yaw_link`, `shoulder_roll_link`, `elbow_pitch_link`,
+  `wrist_roll_link`, `gripper_base_link`, `left_finger_link`,
+  `right_finger_link`); STL filenames are unchanged.
 * Straight residual `5.403e-06`; axis angles `0.000227 / 0.000210 /
   0.000016 deg` (`u-f / f-g / u-g`).
 * Arm Jacobian condition number at the straight pose `≈6.7e8` (expected
@@ -447,7 +472,7 @@ Current state (single arm):
   current range; open centroid separation `≈100.45 mm`.
 * 1,500 random configurations inside the limits: 0 collisions, minimum
   non-adjacent clearance `4.30 mm` (finger–finger).
-* `roll_part` visual/collision/inertial are rotated `Ry(π)` in the link
+* `shoulder_yaw_link` visual/collision/inertial are rotated `Ry(π)` in the link
   frame (joint frames unchanged); elbow CAD contacts are `-2.817 / +2.829 rad`.
 * `check_urdf` succeeds and the installed URDF matches the source.
 

@@ -275,16 +275,16 @@ def forward_kinematics(model, data, q: np.ndarray) -> None:
 def straight_vectors(model, data, q: np.ndarray):
     """Return the upper-arm (u), forearm (f) and gripper (g) outward axes."""
     forward_kinematics(model, data, q)
-    T_gb = data.oMf[model.getFrameId("gripper_base")]
-    R_upper = data.oMf[model.getFrameId("shoulder_yaw_motor")].rotation
-    R_forearm = data.oMf[model.getFrameId("wrist_pitch_motor")].rotation
+    T_gb = data.oMf[model.getFrameId("gripper_base_link")]
+    R_upper = data.oMf[model.getFrameId("shoulder_roll_link")].rotation
+    R_forearm = data.oMf[model.getFrameId("wrist_roll_link")].rotation
     R_gb = T_gb.rotation
     z = np.array([0.0, 0.0, 1.0])
     u = -(R_upper @ z)
     f = R_forearm @ z
 
     # Gripper approach axis: midpoint of the two finger pivot origins in
-    # gripper_base, projected onto the opening plane (z = 0).  Reading the
+    # gripper_base_link, projected onto the opening plane (z = 0).  Reading the
     # joint origins from the loaded model keeps this correct if the CAD
     # finger geometry is modified.
     p_left = np.asarray(
@@ -297,7 +297,7 @@ def straight_vectors(model, data, q: np.ndarray):
     g_local[2] = 0.0
     norm = float(np.linalg.norm(g_local))
     if norm == 0.0:
-        raise ValueError("finger pivot midpoint projects to zero in gripper_base")
+        raise ValueError("finger pivot midpoint projects to zero in gripper_base_link")
     g = R_gb @ (g_local / norm)
     return u, f, g
 
@@ -321,7 +321,7 @@ def straight_metrics(model, data, q: np.ndarray) -> dict:
 
 
 def arm_jacobian_metrics(model, data, q: np.ndarray) -> dict:
-    """6x6 arm Jacobian at the wrist_pitch_joint (= wrist_pitch_motor) frame."""
+    """6x6 arm Jacobian at the wrist_pitch_joint (= wrist_roll_link) frame."""
     pin = import_pinocchio()
     forward_kinematics(model, data, q)
     jid = model.getJointId("wrist_pitch_joint")
@@ -358,7 +358,7 @@ def load_stl_vertices(path: str | pathlib.Path) -> np.ndarray:
 
 
 class FingerGeometry:
-    """Finger collision-mesh centroids expressed in the wrist_pitch_motor frame."""
+    """Finger collision-mesh centroids expressed in the wrist_roll_link frame."""
 
     def __init__(self, mesh_dir: str | pathlib.Path = DEFAULT_COLLISION_MESH_DIR):
         mesh_dir = pathlib.Path(mesh_dir)
@@ -377,9 +377,9 @@ class FingerGeometry:
         angles["right_finger_joint"] = float(q_right)
         q = build_q(model, angles)
         forward_kinematics(model, data, q)
-        T_gb = data.oMf[model.getFrameId("gripper_base")].copy()
-        T_l = data.oMf[model.getFrameId("left_finger")].copy()
-        T_r = data.oMf[model.getFrameId("right_finger")].copy()
+        T_gb = data.oMf[model.getFrameId("gripper_base_link")].copy()
+        T_l = data.oMf[model.getFrameId("left_finger_link")].copy()
+        T_r = data.oMf[model.getFrameId("right_finger_link")].copy()
         p_left = np.asarray(T_gb.actInv(T_l.act(self.left_centroid_local)))
         p_right = np.asarray(T_gb.actInv(T_r.act(self.right_centroid_local)))
         return p_left, p_right
