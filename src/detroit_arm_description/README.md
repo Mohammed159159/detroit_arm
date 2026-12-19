@@ -3,7 +3,7 @@
 ROS 2 Humble description package for the **detroit** dual-arm semi-humanoid robot
 (2 x 6-DoF DaMiao QDD arms + 2 x DM-J6216P-driven grippers).
 
-> **Scope right now:** one 6-DoF arm + gripper (`torso_arm_mount_link` -> ... -> fingers).
+> **Scope right now:** one 6-DoF arm + gripper (`arm_mount_link` -> ... -> fingers).
 > The arm will be mirrored into `left_arm` / `right_arm` once the single arm is
 > confirmed in RViz / MoveIt 2. It is the first building block for the MoveIt 2
 > stage of the control stack. The all-zero joint state (`q = 0`) is the
@@ -82,7 +82,7 @@ python3 src/detroit_arm_description/scripts/derive_joint_limits.py
 ## Kinematic tree
 
 ```
-torso_arm_mount_link                         <- massless root link (no inertia)
+arm_mount_link                         <- massless root link (no inertia)
 └─[torso_base_joint, fixed, identity]─> arm_base_link
    └─[shoulder_pitch_joint]─> shoulder_pitch_link
       └─[shoulder_yaw_joint]─> shoulder_yaw_link
@@ -106,7 +106,7 @@ unchanged. The gripper links use the REP-199 names `gripper_base`,
 
 | Current link name | Incoming joint | Mesh file (unchanged) | Frame sits on |
 | :-- | :-- | :-- | :-- |
-| `torso_arm_mount_link` | (root) | - | massless global root |
+| `arm_mount_link` | (root) | - | massless global root |
 | `arm_base_link` | `torso_base_joint` (fixed) | `base_link.STL` | shoulder plate / pitch-axis intersection |
 | `shoulder_pitch_link` | `shoulder_pitch_joint` | `shoulder_roll_motor.STL` | shoulder pitch motor axis |
 | `shoulder_yaw_link` | `shoulder_yaw_joint` | `roll_part.STL` | shoulder yaw motor axis |
@@ -127,7 +127,7 @@ files and join at the permanent `flange` frame:
 
 | File | Contents / role |
 | :-- | :-- |
-| `urdf/detroit_arm.urdf.xacro` | Macro `detroit_arm` (`prefix`): `torso_arm_mount_link` through `wrist_pitch_joint`, ending with massless `flange` and fixed massless `tool0`. No gripper links. |
+| `urdf/detroit_arm.urdf.xacro` | Macro `detroit_arm` (`prefix`): `arm_mount_link` through `wrist_pitch_joint`, ending with massless `flange` and fixed massless `tool0`. No gripper links. |
 | `urdf/detroit_gripper.urdf.xacro` | Macro `detroit_gripper` (`prefix`, `parent`, `*origin`): fixed mount joint, `gripper_base` (mesh + inertia + collision), `left_finger`, `right_finger`, mimic joint, and massless `gripper_tcp`. |
 | `urdf/detroit_arm_assembly.urdf.xacro` | Top-level assembly: includes both files, expands `detroit_arm`, then attaches `detroit_gripper` to `parent="flange"` with `<origin xyz="0 0 0" rpy="0 0 0" />`. |
 
@@ -243,7 +243,7 @@ URDF preserves the zero pose.
 
 | Joint | Type | Axis (local) | Parent -> Child | Origin xyz (m) | Origin rpy (rad) | Notes |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
-| `torso_base_joint` | fixed | - | `torso_arm_mount_link` -> `arm_base_link` | `0 0 0` | `0 0 0` | identity now: `torso_arm_mount_link` shares the `arm_base_link` mount frame; edit this joint to mount on a torso later, see below |
+| `torso_base_joint` | fixed | - | `arm_mount_link` -> `arm_base_link` | `0 0 0` | `0 0 0` | identity now: `arm_mount_link` shares the `arm_base_link` mount frame; edit this joint to mount on a torso later, see below |
 | `shoulder_pitch_joint` | revolute | `0 0 1` | `arm_base_link` -> `shoulder_pitch_link` | `0 -0.034351314016 0` | `1.570796326795 0.316705328104 3.141592653590` | J1; Pitch; axis maps to `arm_base_link` `+Y` (mounting-face normal) |
 | `shoulder_yaw_joint` | revolute | `0 0 1` | `shoulder_pitch_link` -> `shoulder_yaw_link` | `7.7851e-05 -0.00023757 -0.08225` | `-1.570728904790 -1.553828235901 -2.824956392686` | J2; axis is the `f1` (x) axis -> Yaw |
 | `shoulder_roll_joint` | revolute | `0 0 1` | `shoulder_yaw_link` -> `shoulder_roll_link` | `-0.00010241 0.13145 0.00025` | `1.990453775377 1.570792315679 0.420453391764` | J3; axis is the upper-arm / `f3` (z) axis -> Roll (zero-pose calibration) |
@@ -575,7 +575,7 @@ interface. URDF `<calibration>` tags are not applied by
 `robot_state_publisher`, MoveIt or the standard `ros2_control` path, so they
 are not used here.
 
-### `torso_arm_mount_link`, `arm_base_link` and changing the shoulder mount
+### `arm_mount_link`, `arm_base_link` and changing the shoulder mount
 
 `robot_state_publisher` / KDL (and therefore MoveIt's default KDL IK plugin)
 cannot handle a **root link that carries inertia**:
@@ -585,13 +585,13 @@ cannot handle a **root link that carries inertia**:
 a root link with an inertia. As a workaround, you can add an extra dummy link to your URDF.
 ```
 
-Fix applied: `torso_arm_mount_link` is a **massless root link** (no `<inertial>`, no
+Fix applied: `arm_mount_link` is a **massless root link** (no `<inertial>`, no
 geometry) and `arm_base_link` hangs off it with a fixed joint. `torso_base_joint`
-is currently identity, so `torso_arm_mount_link` is the global REP-103 frame and
+is currently identity, so `arm_mount_link` is the global REP-103 frame and
 coincides with `arm_base_link` on the shoulder mounting face (see
 [Global frame (REP-103) and shoulder mounting face](#global-frame-rep-103-and-shoulder-mounting-face)).
 
-| Feature | Position in `torso_arm_mount_link` / `arm_base_link` (m) |
+| Feature | Position in `arm_mount_link` / `arm_base_link` (m) |
 | :-- | :-- |
 | `arm_base_link` motor-disc mesh extent | x `-0.0499 .. 0.0499`, y `-0.0566 .. 0.0000`, z `-0.0499 .. 0.0499` |
 | Mounting face plane | `y = 0`, centred on the pitch axis (planar face radius ≈`0.0385`, area ≈`46.5 cm²`) |
@@ -604,15 +604,15 @@ coincides with `arm_base_link` on the shoulder mounting face (see
 and its axes are REP-103. To attach the existing arm to a torso, **edit only
 `torso_base_joint`**; leave `arm_base_link` geometry/inertia and every downstream
 joint origin untouched. In URDF, `torso_base_joint`'s `<origin>` is the pose of
-the `arm_base_link` mount frame expressed in `torso_arm_mount_link` (which can be the torso
-REP-103 frame): `T_torso_arm_base_link = T_torso_arm_mount_link * T_joint_origin`.
+the `arm_base_link` mount frame expressed in `arm_mount_link` (which can be the torso
+REP-103 frame): `T_torso_arm_base_link = T_arm_mount_link * T_joint_origin`.
 
 ```xml
 <!-- Example only: numbers come from the torso CAD. -->
 <joint name="torso_base_joint" type="fixed">
   <!-- right-shoulder mount position in torso REP-103 (X fwd, Y left, Z up) -->
   <origin xyz="0.00 -0.20 1.35" rpy="0 0 0" />
-  <parent link="torso_arm_mount_link" />
+  <parent link="arm_mount_link" />
   <child link="arm_base_link" />
 </joint>
 ```
@@ -621,13 +621,13 @@ REP-103 frame): `T_torso_arm_base_link = T_torso_arm_mount_link * T_joint_origin
   (`+X` forward, `+Y` left/outward normal, `+Z` up), use `rpy="0 0 0"` and put
   the mount position in `xyz` as above.
 * If the shoulder is rotated/tilted relative to the torso frame, compute
-  `R_torso_arm_mount_link` (base axes expressed in torso coordinates) and convert it to
+  `R_arm_mount_link` (base axes expressed in torso coordinates) and convert it to
   URDF fixed-axis RPY with `R = Rz(yaw) Ry(pitch) Rx(roll)`.
 * For a left-side or mirrored arm, put that mount pose (and mirroring
   orientation if the geometry is mirrored) on `torso_base_joint` or in an
   outer xacro macro; do not re-edit the single-arm `arm_base_link` frame.
 * If you add a torso model, keep a massless root link for KDL (for example
-  keep `torso_arm_mount_link` as the massless global frame), put torso mass on a child
+  keep `arm_mount_link` as the massless global frame), put torso mass on a child
   link, and attach `arm_base_link` with this fixed mount joint.
 
 #### How to redefine the `arm_base_link` local frame itself
@@ -650,7 +650,7 @@ rigid transform `T_new_old` (`p_new = R_new_old · p_old + t_new_old`):
 4. Transform the child joint `shoulder_pitch_joint` origin:
    `T_origin_new = T_new_old · T_origin_old`. Its local `<axis>` and all
    downstream joint origins, limits and link geometry stay unchanged.
-5. Keep `torso_arm_mount_link` massless and leave `torso_base_joint` as the place where
+5. Keep `arm_mount_link` massless and leave `torso_base_joint` as the place where
    the torso mount pose is applied. Verify with Pinocchio that every link pose
    in the new model equals `T_new_old` times the old pose (at `q = 0` and
    random `q`), then re-run `verify_description.py` and
@@ -866,22 +866,39 @@ ros2 launch detroit_arm_description display.launch.py
 # headless URDF check (robot_state_publisher only)
 ros2 launch detroit_arm_description display.launch.py gui:=false rviz:=false
 
+# Gazebo Fortress + spawn (single arm, anchored at z:=1.0 by default)
+ros2 launch detroit_arm_description gazebo.launch.py
+
 # Gazebo Fortress + spawn (server-only for headless)
 ros2 launch detroit_arm_description gazebo.launch.py gz_args:='-r -s -v 4 empty.sdf'
 
-# Dual-arm visual test (right arm instantiated at right-side mount, same STLs)
+# Gazebo Fortress + dual-arm visual test
+ros2 launch detroit_arm_description gazebo.launch.py urdf_file:=detroit_dual_arm_test.urdf.xacro
+
+# Dual-arm visual test in RViz2 (left arm uses flip_shoulder:=true, same STLs)
 ros2 launch detroit_arm_description display.launch.py urdf_file:=detroit_dual_arm_test.urdf.xacro
 ```
 
 `display.launch.py` degrades gracefully if `joint_state_publisher[_gui]` is not
 installed (it logs a hint and still starts `robot_state_publisher`).
 
-The dual-arm test (`detroit_dual_arm_test.urdf.xacro`) instantiates a left arm at
-the origin and a right arm mounted at Y=-0.4 m, Z=1.35 m (right shoulder position)
-using the **same STL files without mirroring**. The right arm uses joint offsets on
-asymmetric joints (`shoulder_yaw`, `elbow_pitch`, `wrist_pitch`) to achieve a
-visually correct right-arm orientation; adjust these interactively in the
-`joint_state_publisher_gui` sliders.
+`gazebo.launch.py` exposes `urdf_file`, `gz_args`, `entity_name`, `fix_to_world`
+(default `true`), and `x`/`y`/`z` (default `z:=1.0`). When `fix_to_world:=true`,
+it injects a Gazebo-only `world` → root-link `fixed` joint at `(x, y, z)` into a
+temporary URDF passed to `ros_gz_sim create -file` so the arm hangs cleanly above
+the ground plane without touching your canonical URDF or `/robot_description`
+(unfixed triangle-mesh collisions at `z=0` stall DART contact resolution). It
+also sets `use_sim_time: True` on `robot_state_publisher`, passes
+`on_exit_shutdown: 'true'` to `gz_sim.launch.py`, and declares the
+`ros_gz_bridge` runtime dependency in `package.xml`. Pass `fix_to_world:=false`
+only if you want the model to fall freely under gravity.
+
+The dual-arm test (`detroit_dual_arm_test.urdf.xacro`) instantiates a left arm
+(`left_`, `flip_shoulder="true"`) at `+shoulder_half_width` and a right arm
+(`right_`) at `-shoulder_half_width` relative to `torso_base` (with `z=0.0`;
+spawn height is controlled by `gazebo.launch.py`'s `z` argument), using the
+**same STL files without mirroring**. Each arm's massless root link is
+`${prefix}arm_mount_link`.
 
 ---
 

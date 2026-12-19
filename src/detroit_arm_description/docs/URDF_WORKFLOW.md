@@ -17,7 +17,7 @@ script reference.
 
 ## 1. Scope and conventions
 
-* One 6-DoF arm plus a two-finger gripper, rooted at a massless `torso_arm_mount_link`,
+* One 6-DoF arm plus a two-finger gripper, rooted at a massless `arm_mount_link`,
   split into swappable Xacro macros at the REP-199 permanent `flange`/`tool0`
   arm interface.
 * The global frame is REP-103 (`X` forward, `Y` left, `Z` up) and `arm_base_link`
@@ -120,7 +120,7 @@ the URDF before loading the model; no source file is modified.
 
    | Current link name | Incoming joint | Unchanged mesh file |
    | :-- | :-- | :-- |
-   | `torso_arm_mount_link` | (root) | - |
+   | `arm_mount_link` | (root) | - |
    | `arm_base_link` | `torso_base_joint` (fixed) | `base_link.STL` |
    | `shoulder_pitch_link` | `shoulder_pitch_joint` | `shoulder_roll_motor.STL` |
    | `shoulder_yaw_link` | `shoulder_yaw_joint` | `roll_part.STL` |
@@ -163,19 +163,19 @@ the URDF before loading the model; no source file is modified.
 ### Step 2 — Repair the root link, align the global frame with REP-103, and put `arm_base_link` on the shoulder mounting face
 
 KDL (MoveIt's default IK plugin) rejects a root link with inertia. The current
-tree uses a **massless `torso_arm_mount_link` root** and a fixed `torso_base_joint` to
+tree uses a **massless `arm_mount_link` root** and a fixed `torso_base_joint` to
 `arm_base_link`:
 
 ```xml
-<link name="torso_arm_mount_link" />
+<link name="arm_mount_link" />
 <joint name="torso_base_joint" type="fixed">
   <origin xyz="0 0 0" rpy="0 0 0" />
-  <parent link="torso_arm_mount_link" />
+  <parent link="arm_mount_link" />
   <child link="arm_base_link" />
 </joint>
 ```
 
-**Current global frame / mount placement.**  `torso_arm_mount_link` is the global
+**Current global frame / mount placement.**  `arm_mount_link` is the global
 **REP-103** frame (`X` forward, `Y` left, `Z` up). `torso_base_joint` is
 identity, so `arm_base_link` sits directly on the shoulder mounting face and shares
 that frame. The `arm_base_link` local frame is defined as:
@@ -216,7 +216,7 @@ applied as one rigid transform `T_new_old`:
 
 **Changing the mount later.**  For a future torso, edit only
 `torso_base_joint`; its `<origin>` is the pose of the `arm_base_link` mount frame in
-`torso_arm_mount_link` (`T_torso_arm_base_link = T_torso_arm_mount_link * T_joint_origin`). Keep
+`arm_mount_link` (`T_torso_arm_base_link = T_arm_mount_link * T_joint_origin`). Keep
 `arm_base_link` and all child joint origins unchanged. If the torso mount axes
 match REP-103, only `xyz` is needed; otherwise supply the torso-to-mount
 rotation as fixed-axis RPY (`R = Rz(yaw) Ry(pitch) Rx(roll)`). Example:
@@ -489,7 +489,7 @@ current package is the verified description stage.
 Current state (single arm):
 
 * `q = 0` is straight and the gripper is open.
-* Global frame is REP-103; `torso_arm_mount_link` is massless, `torso_base_joint` is
+* Global frame is REP-103; `arm_mount_link` is massless, `torso_base_joint` is
   identity, and `arm_base_link` origin is the shoulder mounting face centre with
   `+Y` = pitch axis / face normal, straight arm along
   `[0.99984222, -0.01776310, 0]` (`1.018 deg` right of `+X`).
@@ -515,6 +515,13 @@ Current state (single arm):
   frame (joint frames unchanged); elbow CAD contacts are `-2.817 / +2.829 rad`.
 * `check_urdf` succeeds on the expanded assembly and the installed Xacro
   sources match the source.
+* `gazebo.launch.py` anchors the spawned model to `world` at `(x, y, z)`
+  (`fix_to_world:=true`, default `z:=1.0`) via a Gazebo-only temporary URDF,
+  sets `use_sim_time: True` on `robot_state_publisher`, passes
+  `on_exit_shutdown: 'true'` to `gz_sim.launch.py`, and works for both
+  `detroit_arm_assembly.urdf.xacro` and `detroit_dual_arm_test.urdf.xacro`
+  (`shoulder_z` removed; `left_` arm uses `flip_shoulder="true"`).
+  `package.xml` declares `<exec_depend>ros_gz_bridge</exec_depend>`.
 
 Still requires hardware verification:
 
@@ -538,9 +545,10 @@ Still requires hardware verification:
 | `check_urdf` rejects `.xacro` input | Expand it first (`xacro ... > /tmp/model.urdf`); `check_urdf` only reads plain URDF. |
 | Pinocchio cannot find `package://...` meshes | The helpers rewrite URIs to `file://`; use the scripts rather than calling `pin.buildModelFromUrdf` directly on the source Xacro/URDF. |
 | `vtk Python module not found` | `sudo apt install python3-vtk9`. |
-| KDL complains about root-link inertia | Keep `torso_arm_mount_link` massless and put inertia on `arm_base_link` or below. |
-| Need to mount the arm on a torso | Edit only `torso_base_joint` (`xyz/rpy` = pose of `arm_base_link` mount frame in `torso_arm_mount_link`); keep `arm_base_link` geometry and downstream joints unchanged. |
+| KDL complains about root-link inertia | Keep `arm_mount_link` massless and put inertia on `arm_base_link` or below. |
+| Need to mount the arm on a torso | Edit only `torso_base_joint` (`xyz/rpy` = pose of `arm_base_link` mount frame in `arm_mount_link`); keep `arm_base_link` geometry and downstream joints unchanged. |
 | Straight pose is singular / IK fails | Expected; do not seed IK/Servo at `q = 0`. Use a bent ready pose. |
 | Finger sign looks wrong | Use `verify_description.py`; correct mimic gives ~0.6 mm mirror error, `-1` gives ~56.7 mm. |
 | Limits no longer match after a rebase | Re-run `derive_joint_limits.py` and shift/re-derive the intervals; do not reuse old numbers. |
 | Collision check fails after mesh replacement | Re-run `generate_collision_meshes.py`, inspect the deviation table, and increase padding/budgets if needed. |
+| Gazebo freezes at ~100% CPU on spawn / `ign model --list` hangs | Unfixed triangle-mesh collisions touching `ground_plane` at `z=0` stall DART. Launch with the default `fix_to_world:=true z:=1.0` in `gazebo.launch.py`. |

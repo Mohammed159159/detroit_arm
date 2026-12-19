@@ -2,7 +2,7 @@
 <!--
   detroit_arm: 6-DoF arm chain only (REP-199 split).
 
-  Contains the massless torso_arm_mount_link root through the wrist pitch
+  Contains the massless arm_mount_link root through the wrist pitch
   output. The arm ends at the massless REP-103 `flange` frame (+X out at the
   centre of the wrist output bolt circle), with the permanent massless `tool0`
   frame (+Z out, same origin) as a fixed child of flange. No gripper links live
@@ -14,7 +14,7 @@
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:macro name="detroit_arm" params="prefix flip_shoulder:=false">
   <link
-    name="${prefix}torso_arm_mount_link" />
+    name="${prefix}arm_mount_link" />
   <joint
     name="${prefix}arm_mount_joint"
     type="fixed">
@@ -22,7 +22,7 @@
       xyz="0 0 0"
       rpy="0 0 0" />
     <parent
-      link="${prefix}torso_arm_mount_link" />
+      link="${prefix}arm_mount_link" />
     <child
       link="${prefix}arm_base_link" />
   </joint>
