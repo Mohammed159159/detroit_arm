@@ -5,8 +5,12 @@
 <robot
   name="detroit_arm">
   <!-- Massless root link: KDL (MoveIt's default IK plugin) rejects a root
-       link that carries inertia. torso_base is the torso mounting frame of
-       the arm; torso_base_joint seats base_link on it. -->
+       link that carries inertia. In this single-arm description torso_base is
+       the global REP-103 frame (X forward, Y left, Z up) and torso_base_joint
+       is identity, so base_link sits directly on the shoulder mounting face.
+       To mount the arm on a torso later, change only torso_base_joint below
+       (xyz/rpy = pose of base_link in torso_base); keep base_link and all
+       downstream joint origins unchanged. -->
   <link
     name="torso_base" />
   <joint
@@ -22,24 +26,31 @@
   </joint>
   <link
     name="base_link">
+    <!-- base_link origin = centre of the shoulder mounting face (where the
+         shoulder pitch axis intersects the outer flat face). The frame is
+         REP-103: +Y is the outward mounting-face normal (= +shoulder pitch
+         axis), +X is the horizontal forward projection of the straight-arm
+         line, +Z = X x Y (up). The mesh/CAD frame expressed in this frame is
+         the visual/collision origin xyz/rpy below; inertial is transformed
+         with the same rigid transform so the physical part is unchanged. -->
     <inertial>
       <origin
-        xyz="0.216531707701553 0.00186493577939274 0.042024181735166"
+        xyz="-2.2862929e-05 -0.028885903895 -5.4156224e-05"
         rpy="0 0 0" />
       <mass
         value="0.0922859006676134" />
       <inertia
-        ixx="0.000113108603570886"
-        ixy="-3.20595540491746E-05"
-        ixz="3.50397641851102E-06"
-        iyy="0.000106988314096944"
-        iyz="-4.84299987507457E-06"
-        izz="8.03568425479986E-05" />
+        ixx="7.88617652541681e-05"
+        ixy="-5.4872686502733e-08"
+        ixz="1.56706393271375e-06"
+        iyy="0.000142801901403345"
+        iyz="8.77524035367331e-08"
+        izz="7.87900935583154e-05" />
     </inertial>
     <visual>
       <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+        xyz="0.129216716881 -0.190611 -0.076196224599"
+        rpy="0.321548804295 -0.168220298069 2.300642906559" />
       <geometry>
         <mesh
           filename="package://detroit_arm_description/meshes/base_link.STL" />
@@ -52,8 +63,8 @@
     </visual>
     <collision>
       <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+        xyz="0.129216716881 -0.190611 -0.076196224599"
+        rpy="0.321548804295 -0.168220298069 2.300642906559" />
       <geometry>
         <mesh
           filename="package://detroit_arm_description/meshes/collision/base_link_collision.STL" />
@@ -104,8 +115,8 @@
     name="shoulder_pitch_joint"
     type="revolute">
     <origin
-      xyz="0.21251 0.0055393 0.041578"
-      rpy="1.453340259912 0.663362547103 0.757433808164" />
+      xyz="0 -0.034351314016 0"
+      rpy="1.570796326795 0.316705328104 3.141592653590" />
     <parent
       link="base_link" />
     <child

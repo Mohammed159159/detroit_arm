@@ -87,17 +87,70 @@ torso_base                                  <- massless root link (no inertia)
                      └─[right_finger_joint, mimic ×1]───> right_finger
 ```
 
+### Global frame (REP-103) and shoulder mounting face
+
+`base_link` is oriented per **REP-103** (`+X` forward, `+Y` left, `+Z` up) and
+its origin sits directly on the shoulder mounting face:
+
+* **Origin** — centre of the flat outer shoulder mounting face of the
+  `base_link` motor disc: the point where the shoulder pitch axis intersects
+  the face plane (old CAD axis coordinate `+0.190611 m`, i.e. old CAD point
+  `(0.237749854779, -0.017545374880, 0.044749796184) m`).
+* **+X (forward)** — normalized projection of the straight-zero arm line onto
+  the mounting-face plane (perpendicular to the shoulder pitch axis). Because
+  the exact mounting-face normal is fixed as `+Y`, the straight-arm line at
+  `q = 0` is not exactly perpendicular to it; after projection it lies at
+  `[0.99984222, -0.01776310, 0]`, i.e. horizontal and `1.018 deg` toward `-Y`.
+* **+Y (left)** — outward normal of the mounting face, exactly
+  `+shoulder pitch axis`; it points from the arm motor toward the torso side.
+* **+Z (up)** — `X × Y`.
+
+In `base_link` coordinates the mounting face is therefore the plane
+`y = 0`, centred on the pitch axis. The base motor disc occupies `y = -0.0566 …
+0` and reaches radius ≈`0.050 m` in X/Z (the flat planar mounting face itself
+has radius ≈`0.0385 m`, area ≈`46.5 cm²`). `shoulder_pitch_joint` lies on the
+pitch axis at `(0, -0.034351314016, 0)` m with local axis `0 0 1`, which maps
+to `+Y` in `base_link`.
+
+The original CAD/mesh frame expressed in `base_link` is the visual/collision
+origin:
+
+```text
+xyz = 0.129216716881 -0.190611 -0.076196224599
+rpy = 0.321548804295 -0.168220298069 2.300642906559
+```
+
+Equivalently, the new REP-103 axes expressed in old CAD coordinates (columns
+`X, Y, Z`) are:
+
+```text
+X = [-0.657343584545, -0.671798841056,  0.341446524383]   # forward
+Y = [ 0.734756602536, -0.672017229660,  0.092334056939]   # left / pitch axis
+Z = [ 0.167428034951,  0.311575288167,  0.935354848662]   # up
+```
+
+The `base_link` visual, collision and inertial blocks and the
+`shoulder_pitch_joint` origin were re-expressed with the same rigid transform;
+the physical pose of every downstream link is unchanged (max difference
+`3.8e-13 m` / `0 rad` at `q = 0`, and the same under random joint angles).
+`inertia` eigenvalues and the physical COM are unchanged to numerical
+precision. The verification scripts still pass with the same straight-zero
+residual, finger geometry and collision clearances.
+
 ### Joint table
 
-All `xyz` and joint axis values are the CAD values. The `rpy` values are the
-**final** origin orientations after baking the straight-zero offsets (see
-[Straight zero reference](#straight-zero-reference-q--0-open-gripper)); they are
-printed to 12 decimal places so re-parsing the URDF preserves the zero pose.
+Joint `<axis>` components are the original local CAD axes. Joint `origin rpy`
+values are the **final** orientations after baking the straight-zero offsets
+(see [Straight zero reference](#straight-zero-reference-q--0-open-gripper)) and,
+for `base_link`, after the REP-103 re-expression above; `shoulder_pitch_joint`
+is the only joint whose `origin xyz` also changed (re-expressed in the new
+`base_link` frame). Values are printed to 12 decimal places so re-parsing the
+URDF preserves the zero pose.
 
 | Joint | Type | Axis (local) | Parent -> Child | Origin xyz (m) | Origin rpy (rad) | Notes |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
-| `torso_base_joint` | fixed | - | `torso_base` -> `base_link` | `0 0 0` | `0 0 0` | identity for now, see below |
-| `shoulder_pitch_joint` | revolute | `0 0 1` | `base_link` -> `shoulder_roll_motor` | `0.21251 0.0055393 0.041578` | `1.453340259912 0.663362547103 0.757433808164` | J1; Pitch |
+| `torso_base_joint` | fixed | - | `torso_base` -> `base_link` | `0 0 0` | `0 0 0` | identity now: `torso_base` shares the `base_link` mount frame; edit this joint to mount on a torso later, see below |
+| `shoulder_pitch_joint` | revolute | `0 0 1` | `base_link` -> `shoulder_roll_motor` | `0 -0.034351314016 0` | `1.570796326795 0.316705328104 3.141592653590` | J1; Pitch; axis maps to `base_link` `+Y` (mounting-face normal) |
 | `shoulder_yaw_joint` | revolute | `0 0 1` | `shoulder_roll_motor` -> `roll_part` | `7.7851e-05 -0.00023757 -0.08225` | `-1.570728904790 -1.553828235901 -2.824956392686` | J2; axis is the `f1` (x) axis -> Yaw |
 | `shoulder_roll_joint` | revolute | `0 0 1` | `roll_part` -> `shoulder_yaw_motor` | `-0.00010241 0.13145 0.00025` | `1.570808624285 1.437503323518 0.000808131592` | J3; axis is the upper-arm / `f3` (z) axis -> Roll |
 | `elbow_pitch_joint` | revolute | `0 0 1` | `shoulder_yaw_motor` -> `wrist_roll_motor` | `0 0.0036988 -0.15465` | `3.141592502205 1.570796037083 1.570792513645` | J4; Pitch |
@@ -208,14 +261,14 @@ taken from the arm geometry. Because joint origins carry rotations, the axis
 checked is the **world direction at the straight-zero pose** (`q = 0`) computed
 by multiplying through the joint-origin `rpy`:
 
-| Joint | Zero-pose axis in `base_link` | Geometry / frame role | Motion |
+| Joint | Zero-pose axis in `base_link` (REP-103) | Geometry / frame role | Motion |
 | :-- | :-- | :-- | :-- |
-| `shoulder_pitch_joint` (J1) | `(0.735, -0.672, 0.092)` | base shoulder pitch axis | Pitch |
-| `shoulder_yaw_joint` (J2) | `(-0.167, -0.312, -0.935)` | `f1`, perpendicular to J1 and to the arm line | Yaw |
-| `shoulder_roll_joint` (J3) | `(0.670, 0.660, -0.340)` | `f3`, anti-parallel to upper-arm axis `u` (`dot = -1`) | Roll |
-| `elbow_pitch_joint` (J4) | `(-0.694, 0.719, 0.027)` | perpendicular to the straight arm line | Pitch |
-| `wrist_roll_joint` (J5) | `(0.670, 0.660, -0.340)` | anti-parallel to forearm axis `f` (`dot = -1`); coaxial with J3 at straight zero | Roll |
-| `wrist_pitch_joint` (J6) | `(-0.696, 0.718, 0.021)` | perpendicular to the straight arm line | Pitch |
+| `shoulder_pitch_joint` (J1) | `(0.000, 1.000, 0.000)` | base shoulder pitch axis = mounting-face outward normal | Pitch |
+| `shoulder_yaw_joint` (J2) | `(0.000, 0.000, -1.000)` | `f1`, perpendicular to J1 and to the arm line | Yaw |
+| `shoulder_roll_joint` (J3) | `(-0.999842, 0.017763, 0.000000)` | `f3`, anti-parallel to upper-arm axis `u` (`dot = -1`) | Roll |
+| `elbow_pitch_joint` (J4) | `(-0.017605, -0.990974, 0.132894)` | perpendicular to the straight arm line | Pitch |
+| `wrist_roll_joint` (J5) | `(-0.999842, 0.017759, 0.000001)` | anti-parallel to forearm axis `f` (`dot = -1`); coaxial with J3 at straight zero | Roll |
+| `wrist_pitch_joint` (J6) | `(-0.017618, -0.991715, 0.127241)` | perpendicular to the straight arm line | Pitch |
 
 At the original CAD zero, the shoulder relation `axis(J1) x axis(J2) =
 axis(J3)` held (to CAD rounding), i.e. with `f3 = axis(J3)`, `f2 = axis(J1)`
@@ -302,18 +355,19 @@ Only the elbow and wrist pitch changed in the solve:
 Result at that pose:
 
 ```text
-u = f = g = [-0.67029143, -0.65975574, 0.33975251]
+u = f = g = [0.99984222, -0.01776310, 0.00000000]
 angle(u, f) = 0.000227 deg
 angle(f, g) = 0.000210 deg
 angle(u, g) = 0.000017 deg
 residual norm = 5.40e-6
 ```
 
-The straight line is **not** base `+z`: it is about `70.14 deg` away from
-`+z`; it only looked vertical in RViz because of the camera orientation. The
-tiny residual is the unavoidable result of the small lateral CAD offsets
-between the joint origins and of the `g_local` approximation, not an unconverged
-solve.
+The straight line is horizontal and almost exactly `base_link` `+X`; it is
+`1.018 deg` toward `-Y` because the global frame keeps `+Y` exactly on the
+shoulder pitch axis / mounting-face normal, while `+X` is the horizontal
+projection of the straight-arm line. The tiny residual is the unavoidable
+result of the small lateral CAD offsets between the joint origins and of the
+`g_local` approximation, not an unconverged solve.
 
 **Singularity warning:** at this straight pose J3 and J5 are coaxial with the
 arm line, so the 6x6 end-effector Jacobian is effectively singular (singular
@@ -365,6 +419,12 @@ Final offsets and new origin orientations:
 | `left_finger_joint` | `0.5943893300591889` | `34.056` | `1.570801296013 -0.752519330054 2.428697182066` |
 | `right_finger_joint` | `0.5943893300591889` | `34.056` | `1.570801177238 0.720849330054 2.428703738127` |
 
+These are the values after the straight-zero bake, before the later REP-103
+`base_link` re-expression. That base-frame change further updates only the
+`shoulder_pitch_joint` origin (`xyz` and `rpy`); its current values are in the
+[joint table](#joint-table), while every other joint row above remains
+unchanged.
+
 #### Open gripper
 
 The open-gripper pose from the screenshot had
@@ -409,7 +469,7 @@ interface. URDF `<calibration>` tags are not applied by
 `robot_state_publisher`, MoveIt or the standard `ros2_control` path, so they
 are not used here.
 
-### `torso_base` and where `base_link` sits  (KDL root-inertia fix)
+### `torso_base`, `base_link` and changing the shoulder mount
 
 `robot_state_publisher` / KDL (and therefore MoveIt's default KDL IK plugin)
 cannot handle a **root link that carries inertia**:
@@ -420,35 +480,81 @@ a root link with an inertia. As a workaround, you can add an extra dummy link to
 ```
 
 Fix applied: `torso_base` is a **massless root link** (no `<inertial>`, no
-geometry) and `base_link` hangs off it with a fixed joint.
-
-**Where is `base_link` relative to the arm?**  The fixed joint is currently
-identity, so `torso_base` and `base_link` share the same frame. In that frame:
+geometry) and `base_link` hangs off it with a fixed joint. `torso_base_joint`
+is currently identity, so `torso_base` is the global REP-103 frame and
+coincides with `base_link` on the shoulder mounting face (see
+[Global frame (REP-103) and shoulder mounting face](#global-frame-rep-103-and-shoulder-mounting-face)).
 
 | Feature | Position in `torso_base` / `base_link` (m) |
 | :-- | :-- |
-| `base_link` bracket mesh extent | x `0.163 .. 0.264`, y `-0.047 .. 0.058`, z `-0.013 .. 0.096` |
-| Shoulder pitch axis (`shoulder_pitch_joint` origin) | `(0.21251, 0.0055393, 0.041578)` |
-| Shoulder pitch axis point in bracket centre | ≈ bracket centre `(0.214, 0.005, 0.042)` |
+| `base_link` motor-disc mesh extent | x `-0.0499 .. 0.0499`, y `-0.0566 .. 0.0000`, z `-0.0499 .. 0.0499` |
+| Mounting face plane | `y = 0`, centred on the pitch axis (planar face radius ≈`0.0385`, area ≈`46.5 cm²`) |
+| Shoulder pitch axis | line `x = 0, z = 0` along `+Y`; `shoulder_pitch_joint` origin `(0, -0.034351314016, 0)` |
+| Old CAD/mesh frame origin in `base_link` | `xyz="0.129216716881 -0.190611 -0.076196224599"`, `rpy="0.321548804295 -0.168220298069 2.300642906559"` |
 
-So the `base_link` **origin is the CAD assembly origin**, sitting ~16 cm from
-the bracket itself; the bracket is around the shoulder pitch axis. When the
-torso is modelled (or when mirroring to `left_arm`/`right_arm`), give
-`torso_base_joint` the mounting transform that seats the bracket on the torso
-shoulder mount, e.g.:
+#### How to mount the arm on a torso later (recommended)
+
+`base_link` is now a mount-local frame: its origin is the mounting-face centre
+and its axes are REP-103. To attach the existing arm to a torso, **edit only
+`torso_base_joint`**; leave `base_link` geometry/inertia and every downstream
+joint origin untouched. In URDF, `torso_base_joint`'s `<origin>` is the pose of
+the `base_link` mount frame expressed in `torso_base` (which can be the torso
+REP-103 frame): `T_torso_base_link = T_torso_base * T_joint_origin`.
 
 ```xml
-<!-- example only, numbers to be taken from the torso CAD -->
+<!-- Example only: numbers come from the torso CAD. -->
 <joint name="torso_base_joint" type="fixed">
-  <origin xyz="0.17 0.09 0.30" rpy="0 0 0" />  <!-- torso shoulder mount -->
+  <!-- right-shoulder mount position in torso REP-103 (X fwd, Y left, Z up) -->
+  <origin xyz="0.00 -0.20 1.35" rpy="0 0 0" />
   <parent link="torso_base" />
   <child link="base_link" />
 </joint>
 ```
 
-For the left/right arms the same URDF will be mounted twice (mirrored
-translation, and a 180° yaw about the torso vertical axis for the opposite
-side), so `base_link` coordinates stay untouched.
+* If the torso's shoulder mount has the same orientation as `base_link`
+  (`+X` forward, `+Y` left/outward normal, `+Z` up), use `rpy="0 0 0"` and put
+  the mount position in `xyz` as above.
+* If the shoulder is rotated/tilted relative to the torso frame, compute
+  `R_torso_base` (base axes expressed in torso coordinates) and convert it to
+  URDF fixed-axis RPY with `R = Rz(yaw) Ry(pitch) Rx(roll)`.
+* For a left-side or mirrored arm, put that mount pose (and mirroring
+  orientation if the geometry is mirrored) on `torso_base_joint` or in a
+  future xacro macro; do not re-edit the single-arm `base_link` frame.
+* If you add a torso model, keep a massless root link for KDL (for example
+  keep `torso_base` as the massless global frame), put torso mass on a child
+  link, and attach `base_link` with this fixed mount joint.
+
+#### How to redefine the `base_link` local frame itself
+
+Use this only if the physical mounting face changes (new part, different
+shoulder) or you want a different local-frame convention. Keep `base_link` as
+the mounting-frame link and re-express everything owned by it with the same
+rigid transform `T_new_old` (`p_new = R_new_old · p_old + t_new_old`):
+
+1. Choose the new origin (for a new mount face: intersection of the shoulder
+   pitch axis with that face plane) and axes (for REP-103: `+X` forward, `+Y`
+   left, `+Z = X × Y`).
+2. Transform `base_link` `<visual>` and `<collision>` origins:
+   `T_visual_new = T_new_old · T_visual_old` (convert the rotation to RPY).
+   For the current re-expression, `T_new_old` from the old CAD frame to the
+   current `base_link` is exactly the visual origin above.
+3. Transform `base_link` inertia: COM `c_new = R_new_old c_old + t_new_old`
+   and tensor `I_new = R_new_old I_old R_new_old^T`, keeping inertial
+   `rpy="0 0 0"`.
+4. Transform the child joint `shoulder_pitch_joint` origin:
+   `T_origin_new = T_new_old · T_origin_old`. Its local `<axis>` and all
+   downstream joint origins, limits and link geometry stay unchanged.
+5. Keep `torso_base` massless and leave `torso_base_joint` as the place where
+   the torso mount pose is applied. Verify with Pinocchio that every link pose
+   in the new model equals `T_new_old` times the old pose (at `q = 0` and
+   random `q`), then re-run `verify_description.py` and
+   `derive_joint_limits.py`.
+
+The current REP-103 re-expression can be reproduced with
+`T_new_old = xyz (0.129216716881, -0.190611, -0.076196224599)`,
+`rpy (0.321548804295, -0.168220298069, 2.300642906559)`; the corresponding
+old→new rotation columns are listed in
+[Global frame (REP-103) and shoulder mounting face](#global-frame-rep-103-and-shoulder-mounting-face).
 
 ---
 
