@@ -16,7 +16,7 @@
   <link
     name="${prefix}torso_arm_mount_link" />
   <joint
-    name="${prefix}torso_base_joint"
+    name="${prefix}arm_mount_joint"
     type="fixed">
     <origin
       xyz="0 0 0"
@@ -123,8 +123,13 @@
       link="${prefix}arm_base_link" />
     <child
       link="${prefix}shoulder_pitch_link" />
-    <axis
-      xyz="0 0 1" />
+    <!-- flip_shoulder=true: +Z -> -Z so positive pitch moves both arms the same way -->
+    <xacro:if value="${flip_shoulder}">
+      <axis xyz="0 0 -1" />
+    </xacro:if>
+    <xacro:unless value="${flip_shoulder}">
+      <axis xyz="0 0 1" />
+    </xacro:unless>
     <limit
       lower="-1.571"
       upper="1.571"
@@ -178,7 +183,7 @@
     type="revolute">
     <origin
       xyz="7.7851e-05 -0.00023757 -0.08225"
-      rpy="${'1.570728904790 1.553828235901 0.316636260904' if flip_shoulder else '-1.570728904790 -1.553828235901 -2.824956392686'}" />
+      rpy="${'1.570728904790 1.570796326795 0.316636260904' if flip_shoulder else '-1.570728904790 -1.570796326795 -2.824956392686'}" />
     <parent
       link="${prefix}shoulder_pitch_link" />
     <child
@@ -384,9 +389,19 @@
       effort="5.0"
       velocity="27.2" />
   </joint>
-  <!-- REP-199 permanent arm interface frames (massless). -->
+  <!-- REP-199 permanent arm interface frames (massless).
+       flange gets a tiny simulation-only inertia so wrist_pitch_joint
+       doesn't drive a zero-mass child in physics engines (Gazebo/Isaac Sim).
+       Mass = 1 g, diagonal inertia = 1e-6 kg*m^2; overridden to zero by
+       gripper macro when a real end-effector is attached. -->
   <link
-    name="${prefix}flange" />
+    name="${prefix}flange">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.001" />
+      <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6" />
+    </inertial>
+  </link>
   <joint
     name="${prefix}tool0_joint"
     type="fixed">
