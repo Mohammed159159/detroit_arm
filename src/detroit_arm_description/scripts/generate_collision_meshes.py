@@ -9,7 +9,7 @@ writes simplified collision meshes to ``meshes/collision/<link>_collision.STL``
 using VTK's quadric decimation with volume preservation.
 
 The visual meshes stay untouched (used by RViz2/Gazebo visual geometry); only
-``<collision>`` blocks in ``urdf/detroit_arm.urdf`` point at the generated
+``<collision>`` blocks in the xacro URDF sources point at the generated
 meshes.
 
 Requires the ``vtk`` Python module (e.g. ``python3-vtk9`` on Ubuntu 22.04).

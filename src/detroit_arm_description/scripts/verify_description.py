@@ -8,13 +8,16 @@ Checks performed
 ----------------
 1. URDF parses (check_urdf if available), single massless root link, all
    movable joints have complete limits and q = 0 lies inside them.
-2. Straight-zero reference at q = 0: u (upper-arm), f (forearm) and g (gripper
+2. REP-199 arm/gripper split: massless `flange`, `tool0` and `gripper_tcp`
+   interface frames, swappable `gripper_base` mounted at identity on `flange`,
+   `tool0` +Z = flange +X (out), and `gripper_tcp` at the closed-finger tip.
+3. Straight-zero reference at q = 0: u (upper-arm), f (forearm) and g (gripper
    approach) axes are collinear; reports the 6x6 arm Jacobian singularity.
-3. Mimic finger: axes anti-parallel, mimic multiplier gives symmetric motion,
+4. Mimic finger: axes anti-parallel, mimic multiplier gives symmetric motion,
    centroid separation at q = 0, finger-finger gap at the lower limit.
-4. Collision at q = 0: expected adjacent-link CAD overlaps are listed; no
+5. Collision at q = 0: expected adjacent-link CAD overlaps are listed; no
    non-adjacent collision is allowed.
-5. Random configurations inside the joint limits (mimic applied) are collision
+6. Random configurations inside the joint limits (mimic applied) are collision
    free on the non-adjacent collision pairs.
 
 Usage (from the workspace root, with ROS 2 sourced):
@@ -60,11 +63,12 @@ def check_xml_and_limits(parsed: dict, urdf_path: pathlib.Path, rep: Report) -> 
     print("\n[1] URDF / structure / limits")
     check_urdf = shutil.which("check_urdf")
     if check_urdf:
-        proc = subprocess.run(
-            [check_urdf, str(urdf_path)], capture_output=True, text=True
-        )
+        with uc.materialized_urdf_file(urdf_path) as plain_urdf:
+            proc = subprocess.run(
+                [check_urdf, str(plain_urdf)], capture_output=True, text=True
+            )
         if proc.returncode == 0 and "Successfully Parsed XML" in proc.stdout:
-            rep.ok("check_urdf parses the URDF")
+            rep.ok("check_urdf parses the expanded URDF")
         else:
             rep.fail(f"check_urdf failed: {(proc.stdout + proc.stderr).strip()}")
     else:
@@ -121,8 +125,129 @@ def check_xml_and_limits(parsed: dict, urdf_path: pathlib.Path, rep: Report) -> 
         rep.info(line)
 
 
+def check_rep199_frames(ctx, parsed: dict, rep: Report) -> None:
+    print("\n[2] REP-199 arm/gripper interface frames")
+    required_links = {
+        "flange",
+        "tool0",
+        "gripper_base",
+        "left_finger",
+        "right_finger",
+        "gripper_tcp",
+    }
+    missing_links = sorted(required_links - set(parsed["link_by_name"]))
+    if missing_links:
+        rep.fail(f"missing REP-199 links: {missing_links}")
+        return
+    rep.ok("flange, tool0, gripper_base, fingers and gripper_tcp links present")
+
+    expected_joints = [
+        ("wrist_pitch_joint", "revolute", "wrist_roll_link", "flange"),
+        ("tool0_joint", "fixed", "flange", "tool0"),
+        ("gripper_mount_joint", "fixed", "flange", "gripper_base"),
+        ("left_finger_joint", "revolute", "gripper_base", "left_finger"),
+        ("right_finger_joint", "revolute", "gripper_base", "right_finger"),
+        ("gripper_tcp_joint", "fixed", "gripper_base", "gripper_tcp"),
+    ]
+    joint_errors = []
+    for name, jtype, parent, child in expected_joints:
+        joint = parsed["joint_by_name"].get(name)
+        if joint is None:
+            joint_errors.append(f"{name} missing")
+        elif (joint["type"], joint["parent"], joint["child"]) != (
+            jtype,
+            parent,
+            child,
+        ):
+            joint_errors.append(
+                f"{name} is {joint['type']} {joint['parent']}->{joint['child']}, "
+                f"expected {jtype} {parent}->{child}"
+            )
+    if joint_errors:
+        rep.fail("; ".join(joint_errors))
+    else:
+        rep.ok("swappable gripper hangs from flange; tool0 and gripper_tcp are leaves")
+
+    geometry_errors = []
+    for name in ("flange", "tool0", "gripper_tcp"):
+        link = parsed["link_by_name"][name]
+        if link["has_inertial"] or link["has_visual"] or link["has_collision"]:
+            geometry_errors.append(f"{name} must be massless and geometry-free")
+    gb = parsed["link_by_name"]["gripper_base"]
+    if not (
+        gb["has_inertial"]
+        and gb["has_visual"]
+        and gb["has_collision"]
+        and gb["mass"] > 0.0
+    ):
+        geometry_errors.append("gripper_base needs inertial, visual and collision")
+    if geometry_errors:
+        rep.fail("; ".join(geometry_errors))
+    else:
+        rep.ok("interface frames are massless/geometry-free; gripper_base carries hardware")
+
+    q0 = uc.build_q(ctx.model, {})
+    uc.forward_kinematics(ctx.model, ctx.data, q0)
+
+    def placement(name):
+        return ctx.data.oMf[ctx.model.getFrameId(name)].homogeneous.copy()
+
+    T_flange = placement("flange")
+    T_tool0 = placement("tool0")
+    T_gb = placement("gripper_base")
+    T_tcp = placement("gripper_tcp")
+
+    mount_err = float(np.max(np.abs(np.linalg.inv(T_flange) @ T_gb - np.eye(4))))
+    if mount_err < 1e-12:
+        rep.ok("gripper_mount_joint attaches gripper_base at flange identity")
+    else:
+        rep.fail(f"gripper_base frame differs from flange by {mount_err:.3e}")
+
+    T_f_t = np.linalg.inv(T_flange) @ T_tool0
+    tool0_translation = float(np.linalg.norm(T_f_t[:3, 3]))
+    tool0_z_in_flange = T_f_t[:3, :3] @ np.array([0.0, 0.0, 1.0])
+    tool0_err = max(
+        tool0_translation,
+        float(np.linalg.norm(tool0_z_in_flange - np.array([1.0, 0.0, 0.0]))),
+    )
+    if tool0_err < 1e-9:
+        rep.ok("tool0 is at the flange origin with +Z pointing out (+X of flange)")
+    else:
+        rep.fail(f"tool0 frame error {tool0_err:.3e}")
+
+    T_g_tcp = np.linalg.inv(T_gb) @ T_tcp
+    expected_tcp = np.array([0.170403643780, 0.005353623580, -0.001177224526])
+    tcp_z_in_base = T_g_tcp[:3, :3] @ np.array([0.0, 0.0, 1.0])
+    tcp_err = max(
+        float(np.linalg.norm(T_g_tcp[:3, 3] - expected_tcp)),
+        float(np.linalg.norm(tcp_z_in_base - np.array([1.0, 0.0, 0.0]))),
+    )
+    rep.info(
+        "gripper_tcp in gripper_base: xyz=[%.9f, %.9f, %.9f], +Z out"
+        % tuple(T_g_tcp[:3, 3])
+    )
+    if tcp_err < 1e-9:
+        rep.ok("gripper_tcp sits at the closed-finger tip with +Z out")
+    else:
+        rep.fail(f"gripper_tcp frame error {tcp_err:.3e}")
+
+    metrics = uc.straight_metrics(ctx.model, ctx.data, q0)
+    R_base = ctx.data.oMf[ctx.model.getFrameId("arm_base_link")].rotation
+    flange_x = R_base.T @ (T_flange[:3, :3] @ np.array([1.0, 0.0, 0.0]))
+    tcp_z = R_base.T @ (T_tcp[:3, :3] @ np.array([0.0, 0.0, 1.0]))
+    align_flange = float(np.dot(flange_x, metrics["g"]))
+    align_tcp = float(np.dot(tcp_z, metrics["g"]))
+    if min(align_flange, align_tcp) > 0.999999:
+        rep.ok("flange +X and gripper_tcp +Z align with gripper approach g at q = 0")
+    else:
+        rep.fail(
+            f"tool-axis alignment mismatch: flange·g={align_flange:.6f}, "
+            f"tcp·g={align_tcp:.6f}"
+        )
+
+
 def check_straight_zero(ctx, rep: Report, tol_deg: float = 0.01) -> None:
-    print("\n[2] Straight-zero reference at q = 0")
+    print("\n[3] Straight-zero reference at q = 0")
     q0 = uc.build_q(ctx.model, {})
     m = uc.straight_metrics(ctx.model, ctx.data, q0)
     rep.info("u (upper arm) = [% .8f, % .8f, % .8f]" % tuple(m["u"]))
@@ -159,7 +284,7 @@ def check_straight_zero(ctx, rep: Report, tol_deg: float = 0.01) -> None:
 
 
 def check_mimic_fingers(ctx, parsed: dict, rep: Report) -> None:
-    print("\n[3] Mimic finger and gripper geometry")
+    print("\n[4] Mimic finger and gripper geometry")
     mimic = parsed["mimic_joints"]
     if len(mimic) != 1:
         rep.fail(f"expected exactly 1 mimic joint, found {[j['name'] for j in mimic]}")
@@ -216,7 +341,7 @@ def check_mimic_fingers(ctx, parsed: dict, rep: Report) -> None:
     distances = uc.all_pair_distances(ctx, q)
     gap = None
     for p in uc.geometry_pairs(ctx.model, ctx.geom):
-        if {p["link_a"], p["link_b"]} == {"left_finger_link", "right_finger_link"}:
+        if {p["link_a"], p["link_b"]} == {"left_finger", "right_finger"}:
             gap = distances[p["index"]]
     if gap is not None:
         rep.info(f"finger-finger min gap at lower limit ({lo:+.3f} rad): {gap * 1000:.2f} mm")
@@ -227,7 +352,7 @@ def check_mimic_fingers(ctx, parsed: dict, rep: Report) -> None:
 
 
 def check_collision_at_zero(ctx, parsed: dict, rep: Report) -> tuple:
-    print("\n[4] Collision at q = 0")
+    print("\n[5] Collision at q = 0")
     q0 = uc.build_q(ctx.model, {})
     pairs = uc.geometry_pairs(ctx.model, ctx.geom)
     distances0 = uc.all_pair_distances(ctx, q0)
@@ -269,7 +394,7 @@ def check_collision_at_zero(ctx, parsed: dict, rep: Report) -> tuple:
 def check_limits_sampling(
     ctx, parsed: dict, pairs: list, distances0: dict, samples: int, seed: int, rep: Report
 ) -> None:
-    print(f"\n[5] Random sampling inside joint limits ({samples} configs, seed={seed})")
+    print(f"\n[6] Random sampling inside joint limits ({samples} configs, seed={seed})")
     active, _, ignored_touch = uc.filter_active_pairs(
         pairs, parsed["adjacent_pairs"], distances0
     )
@@ -329,7 +454,7 @@ def main() -> int:
     parser.add_argument(
         "--urdf",
         default=str(uc.DEFAULT_URDF),
-        help="URDF to verify (default: package urdf/detroit_arm.urdf)",
+        help="URDF/xacro to verify (default: package urdf/detroit_arm_assembly.urdf.xacro)",
     )
     parser.add_argument(
         "--samples", type=int, default=1500, help="random limit samples (default 1500)"
@@ -345,6 +470,7 @@ def main() -> int:
     rep = Report()
     with uc.pinocchio_context(urdf_path) as ctx:
         check_xml_and_limits(parsed, urdf_path, rep)
+        check_rep199_frames(ctx, parsed, rep)
         check_straight_zero(ctx, rep)
         check_mimic_fingers(ctx, parsed, rep)
         pairs, distances0 = check_collision_at_zero(ctx, parsed, rep)

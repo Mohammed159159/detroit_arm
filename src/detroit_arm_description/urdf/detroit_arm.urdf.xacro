@@ -1,31 +1,33 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- This URDF was automatically created by SolidWorks to URDF Exporter! Originally created by Stephen Brawner (brawner@gmail.com) 
-     Commit Version: 1.6.0-4-g7f85cfe  Build Version: 1.6.7995.38578
-     For more information, please see http://wiki.ros.org/sw_urdf_exporter -->
-<robot
-  name="detroit_arm">
-  <!-- Massless root link: KDL (MoveIt's default IK plugin) rejects a root
-       link that carries inertia. In this single-arm description torso_arm_mount_link is
-       the global REP-103 frame (X forward, Y left, Z up) and torso_base_joint
-       is identity, so arm_base_link sits directly on the shoulder mounting face.
-       To mount the arm on a torso later, change only torso_base_joint below
-       (xyz/rpy = pose of arm_base_link in torso_arm_mount_link); keep arm_base_link and all
-       downstream joint origins unchanged. -->
+<?xml version="1.0"?>
+<!--
+  detroit_arm: 6-DoF arm chain only (REP-199 split).
+
+  Contains the massless torso_arm_mount_link root through the wrist pitch
+  output. The arm ends at the massless REP-103 `flange` frame (+X out at the
+  centre of the wrist output bolt circle), with the permanent massless `tool0`
+  frame (+Z out, same origin) as a fixed child of flange. No gripper links live
+  here; attach a gripper macro to `${prefix}flange` in the assembly xacro.
+
+  Link frames are named after their incoming joints except for the fixed
+  REP-199 frames (flange, tool0); STL filenames remain unchanged.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="detroit_arm" params="prefix">
   <link
-    name="torso_arm_mount_link" />
+    name="${prefix}torso_arm_mount_link" />
   <joint
-    name="torso_base_joint"
+    name="${prefix}torso_base_joint"
     type="fixed">
     <origin
       xyz="0 0 0"
       rpy="0 0 0" />
     <parent
-      link="torso_arm_mount_link" />
+      link="${prefix}torso_arm_mount_link" />
     <child
-      link="arm_base_link" />
+      link="${prefix}arm_base_link" />
   </joint>
   <link
-    name="arm_base_link">
+    name="${prefix}arm_base_link">
     <!-- arm_base_link origin = centre of the shoulder mounting face (where the
          shoulder pitch axis intersects the outer flat face). The frame is
          REP-103: +Y is the outward mounting-face normal (= +shoulder pitch
@@ -72,7 +74,7 @@
     </collision>
   </link>
   <link
-    name="shoulder_pitch_link">
+    name="${prefix}shoulder_pitch_link">
     <inertial>
       <origin
         xyz="-0.000875570947825866 0.00324748609434369 -0.0726125225307826"
@@ -112,15 +114,15 @@
     </collision>
   </link>
   <joint
-    name="shoulder_pitch_joint"
+    name="${prefix}shoulder_pitch_joint"
     type="revolute">
     <origin
       xyz="0 -0.034351314016 0"
       rpy="1.570796326795 0.316705328104 3.141592653590" />
     <parent
-      link="arm_base_link" />
+      link="${prefix}arm_base_link" />
     <child
-      link="shoulder_pitch_link" />
+      link="${prefix}shoulder_pitch_link" />
     <axis
       xyz="0 0 1" />
     <limit
@@ -130,7 +132,7 @@
       velocity="18.8" />
   </joint>
   <link
-    name="shoulder_yaw_link">
+    name="${prefix}shoulder_yaw_link">
     <inertial>
       <!-- Rotated by Ry(pi) in link frame: (x, y, z) -> (-x, y, -z);
            ixy and iyz flip sign; keeping rpy="0 0 0" avoids parser edge cases. -->
@@ -172,15 +174,15 @@
     </collision>
   </link>
   <joint
-    name="shoulder_yaw_joint"
+    name="${prefix}shoulder_yaw_joint"
     type="revolute">
     <origin
       xyz="7.7851e-05 -0.00023757 -0.08225"
       rpy="-1.570728904790 -1.553828235901 -2.824956392686" />
     <parent
-      link="shoulder_pitch_link" />
+      link="${prefix}shoulder_pitch_link" />
     <child
-      link="shoulder_yaw_link" />
+      link="${prefix}shoulder_yaw_link" />
     <axis
       xyz="0 0 1" />
     <limit
@@ -190,7 +192,7 @@
       velocity="18.8" />
   </joint>
   <link
-    name="shoulder_roll_link">
+    name="${prefix}shoulder_roll_link">
     <inertial>
       <origin
         xyz="-0.00155940750092871 0.000849856185275458 -0.0650518044694222"
@@ -230,15 +232,15 @@
     </collision>
   </link>
   <joint
-    name="shoulder_roll_joint"
+    name="${prefix}shoulder_roll_joint"
     type="revolute">
     <origin
       xyz="-0.00010241 0.13145 0.00025"
       rpy="1.570808624285 1.437503323518 0.000808131592" />
     <parent
-      link="shoulder_yaw_link" />
+      link="${prefix}shoulder_yaw_link" />
     <child
-      link="shoulder_roll_link" />
+      link="${prefix}shoulder_roll_link" />
     <axis
       xyz="0 0 1" />
     <limit
@@ -248,7 +250,7 @@
       velocity="20.9" />
   </joint>
   <link
-    name="elbow_pitch_link">
+    name="${prefix}elbow_pitch_link">
     <inertial>
       <origin
         xyz="0.0565604376430084 -1.56610642689237E-05 -0.00151798016031651"
@@ -288,15 +290,15 @@
     </collision>
   </link>
   <joint
-    name="elbow_pitch_joint"
+    name="${prefix}elbow_pitch_joint"
     type="revolute">
     <origin
       xyz="0 0.0036988 -0.15465"
       rpy="3.141592502205 1.570796037083 1.570792513645" />
     <parent
-      link="shoulder_roll_link" />
+      link="${prefix}shoulder_roll_link" />
     <child
-      link="elbow_pitch_link" />
+      link="${prefix}elbow_pitch_link" />
     <axis
       xyz="0 0 1" />
     <limit
@@ -306,7 +308,7 @@
       velocity="20.9" />
   </joint>
   <link
-    name="wrist_roll_link">
+    name="${prefix}wrist_roll_link">
     <inertial>
       <origin
         xyz="-0.00191948860276038 -0.00127042181239687 0.159602744027794"
@@ -346,15 +348,15 @@
     </collision>
   </link>
   <joint
-    name="wrist_roll_joint"
+    name="${prefix}wrist_roll_joint"
     type="revolute">
     <origin
       xyz="0.061 0 0.0037019"
       rpy="1.570803429841 -1.027300797713 1.570790247253" />
     <parent
-      link="elbow_pitch_link" />
+      link="${prefix}elbow_pitch_link" />
     <child
-      link="wrist_roll_link" />
+      link="${prefix}wrist_roll_link" />
     <axis
       xyz="0 0 -1" />
     <limit
@@ -363,56 +365,16 @@
       effort="1.8"
       velocity="10.6" />
   </joint>
-  <link
-    name="gripper_base_link">
-    <inertial>
-      <origin
-        xyz="0.0502190632798733 -0.0366629515133728 0.00144450786961475"
-        rpy="0 0 0" />
-      <mass
-        value="0.104600653622625" />
-      <inertia
-        ixx="6.94122374287178E-05"
-        ixy="1.43590905193196E-05"
-        ixz="3.11139430166659E-06"
-        iyy="7.51594957651009E-05"
-        iyz="-2.70167251848512E-06"
-        izz="3.39910364283488E-05" />
-    </inertial>
-    <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
-      <geometry>
-        <mesh
-          filename="package://detroit_arm_description/meshes/gripper_base.STL" />
-      </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.749019607843137 0.749019607843137 0.749019607843137 1" />
-      </material>
-    </visual>
-    <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
-      <geometry>
-        <mesh
-          filename="package://detroit_arm_description/meshes/collision/gripper_base_collision.STL" />
-      </geometry>
-    </collision>
-  </link>
   <joint
-    name="wrist_pitch_joint"
+    name="${prefix}wrist_pitch_joint"
     type="revolute">
     <origin
       xyz="-0.0025589 -0.0015659 0.184"
-      rpy="-1.570801943272 -0.857929459993 -1.021595751191" />
+      rpy="-3.141592581435 -1.570792653590 0.549196254640" />
     <parent
-      link="wrist_roll_link" />
+      link="${prefix}wrist_roll_link" />
     <child
-      link="gripper_base_link" />
+      link="${prefix}flange" />
     <axis
       xyz="0 0 1" />
     <limit
@@ -421,124 +383,21 @@
       effort="5.0"
       velocity="27.2" />
   </joint>
+  <!-- REP-199 permanent arm interface frames (massless). -->
   <link
-    name="left_finger_link">
-    <inertial>
-      <origin
-        xyz="-0.0393493176787213 0.00284709847367237 0.000264144425397461"
-        rpy="0 0 0" />
-      <mass
-        value="0.0155159297742665" />
-      <inertia
-        ixx="1.00336805758253E-06"
-        ixy="1.50137729740392E-07"
-        ixz="4.5473440123436E-10"
-        iyy="2.82212781903589E-06"
-        iyz="2.94987615510892E-11"
-        izz="2.31404780820964E-06" />
-    </inertial>
-    <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
-      <geometry>
-        <mesh
-          filename="package://detroit_arm_description/meshes/left_finger.STL" />
-      </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.901960784313726 0.901960784313726 0.901960784313726 1" />
-      </material>
-    </visual>
-    <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
-      <geometry>
-        <mesh
-          filename="package://detroit_arm_description/meshes/collision/left_finger_collision.STL" />
-      </geometry>
-    </collision>
-  </link>
+    name="${prefix}flange" />
   <joint
-    name="left_finger_joint"
-    type="revolute">
+    name="${prefix}tool0_joint"
+    type="fixed">
     <origin
-      xyz="0.074466 -0.064378 -0.026274"
-      rpy="1.570801296013 -0.752519330054 2.428697182066" />
+      xyz="0 0 0"
+      rpy="0 1.570796326795 0" />
     <parent
-      link="gripper_base_link" />
+      link="${prefix}flange" />
     <child
-      link="left_finger_link" />
-    <axis
-      xyz="0 0 1" />
-    <limit
-      lower="-0.8"
-      upper="0.05"
-      effort="10.0"
-      velocity="20.9" />
+      link="${prefix}tool0" />
   </joint>
   <link
-    name="right_finger_link">
-    <inertial>
-      <origin
-        xyz="-0.038661091170529 -0.00351483675600812 0.000232258371292648"
-        rpy="0 0 0" />
-      <mass
-        value="0.012571520920239" />
-      <inertia
-        ixx="8.39880570249908E-07"
-        ixy="-1.29780958966348E-07"
-        ixz="4.60504524255393E-10"
-        iyy="2.70602855419517E-06"
-        iyz="-5.61762207274361E-11"
-        izz="2.18416050259305E-06" />
-    </inertial>
-    <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
-      <geometry>
-        <mesh
-          filename="package://detroit_arm_description/meshes/right_finger.STL" />
-      </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.901960784313726 0.901960784313726 0.901960784313726 1" />
-      </material>
-    </visual>
-    <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
-      <geometry>
-        <mesh
-          filename="package://detroit_arm_description/meshes/collision/right_finger_collision.STL" />
-      </geometry>
-    </collision>
-  </link>
-  <joint
-    name="right_finger_joint"
-    type="revolute">
-    <origin
-      xyz="0.074544 -0.064445 0.024209"
-      rpy="1.570801177238 0.720849330054 2.428703738127" />
-    <parent
-      link="gripper_base_link" />
-    <child
-      link="right_finger_link" />
-    <axis
-      xyz="0 0 -1" />
-    <limit
-      lower="-0.8"
-      upper="0.05"
-      effort="10.0"
-      velocity="20.9" />
-    <mimic
-      joint="left_finger_joint"
-      multiplier="1"
-      offset="0" />
-  </joint>
+    name="${prefix}tool0" />
+  </xacro:macro>
 </robot>

@@ -10,9 +10,13 @@ limits).  See ``../docs/URDF_WORKFLOW.md`` for the full methodology.
 
 Notes
 -----
+* The source description is the Xacro assembly
+  ``urdf/detroit_arm_assembly.urdf.xacro`` (arm + swappable gripper).  Helpers
+  accept either a ``.xacro`` file (expanded with the ``xacro`` CLI) or a plain
+  ``.urdf`` file.
 * Pinocchio does not resolve ``package://`` URIs by itself, so each script
   rewrites ``package://detroit_arm_description`` to a local ``file://`` URI in
-  a temporary copy of the URDF before calling ``pin.buildModelFromUrdf``.
+  a temporary copy of the expanded URDF before calling ``pin.buildModelFromUrdf``.
 * URDF joints may be ``revolute``/``prismatic`` (Pinocchio nq = 1) or
   ``continuous`` (nq = 2, cos/sin pair).  All helpers here accept angles in
   radians and encode them according to the model's joint type, so the scripts
@@ -25,7 +29,9 @@ import contextlib
 import math
 import os
 import pathlib
+import shutil
 import struct
+import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 from types import SimpleNamespace
@@ -34,7 +40,7 @@ import numpy as np
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
 PACKAGE_DIR = SCRIPT_DIR.parent
-DEFAULT_URDF = PACKAGE_DIR / "urdf" / "detroit_arm.urdf"
+DEFAULT_URDF = PACKAGE_DIR / "urdf" / "detroit_arm_assembly.urdf.xacro"
 DEFAULT_COLLISION_MESH_DIR = PACKAGE_DIR / "meshes" / "collision"
 
 # Joints that make up the 6-DoF arm chain (fingers excluded), in chain order.
@@ -78,10 +84,58 @@ def _vec(text: str, n: int = 3) -> np.ndarray:
     return np.array(values, dtype=float)
 
 
-def parse_urdf(urdf_path: str | pathlib.Path = DEFAULT_URDF) -> dict:
-    """Parse the URDF XML into a small dict (links, joints, tree helpers)."""
+def materialize_urdf_text(urdf_path: str | pathlib.Path = DEFAULT_URDF) -> str:
+    """Return URDF XML text, expanding ``.xacro`` with the ``xacro`` CLI."""
     path = pathlib.Path(urdf_path)
-    root = ET.parse(path).getroot()
+    if path.suffix.lower() != ".xacro":
+        return path.read_text(encoding="utf-8")
+    xacro_exe = shutil.which("xacro")
+    if xacro_exe is None:
+        die(
+            "xacro command not found while expanding "
+            f"{path}. Install it with:\n"
+            "  sudo apt install ros-humble-xacro\n"
+            "and source /opt/ros/humble/setup.bash"
+        )
+    proc = subprocess.run(
+        [xacro_exe, str(path)],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip()
+        die(f"xacro failed for {path}:\n{detail}")
+    return proc.stdout
+
+
+@contextlib.contextmanager
+def materialized_urdf_file(urdf_path: str | pathlib.Path = DEFAULT_URDF):
+    """Yield a plain-URDF path for tools such as ``check_urdf``.
+
+    Non-xacro files are yielded unchanged.  xacro files are expanded to a
+    temporary ``.urdf`` deleted on exit.
+    """
+    path = pathlib.Path(urdf_path)
+    if path.suffix.lower() != ".xacro":
+        yield path
+        return
+    text = materialize_urdf_text(path)
+    fd, tmp = tempfile.mkstemp(prefix="detroit_arm_", suffix=".urdf")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        yield pathlib.Path(tmp)
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+
+def parse_urdf(urdf_path: str | pathlib.Path = DEFAULT_URDF) -> dict:
+    """Parse the expanded URDF XML into a dict (links, joints, tree helpers)."""
+    path = pathlib.Path(urdf_path)
+    root = ET.fromstring(materialize_urdf_text(path))
 
     links = []
     for link in root.findall("link"):
@@ -95,6 +149,8 @@ def parse_urdf(urdf_path: str | pathlib.Path = DEFAULT_URDF) -> dict:
             {
                 "name": link.get("name"),
                 "has_inertial": inertial is not None,
+                "has_visual": link.find("visual") is not None,
+                "has_collision": link.find("collision") is not None,
                 "mass": mass,
             }
         )
@@ -149,6 +205,43 @@ def parse_urdf(urdf_path: str | pathlib.Path = DEFAULT_URDF) -> dict:
     mimic = [j for j in movable if j["mimic"] is not None]
     non_mimic = [j for j in movable if j["mimic"] is None]
 
+    # Collision adjacency: collapse fixed-joint chains into rigid groups and
+    # treat links in the same group or separated by one movable joint as
+    # adjacent.  This keeps wrist_roll_link <-> gripper_base adjacent after the
+    # massless REP-199 flange was inserted between them.
+    group_of = {name: name for name in link_names}
+
+    def find(name: str) -> str:
+        while group_of[name] != name:
+            group_of[name] = group_of[group_of[name]]
+            name = group_of[name]
+        return name
+
+    def union(a: str, b: str) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            group_of[rb] = ra
+
+    for j in joints:
+        if j["type"] == "fixed":
+            union(j["parent"], j["child"])
+
+    groups: dict[str, list[str]] = {}
+    for name in sorted(link_names):
+        groups.setdefault(find(name), []).append(name)
+    adjacent_pairs: set[frozenset[str]] = set()
+    for members in groups.values():
+        for i, a in enumerate(members):
+            for b in members[i + 1 :]:
+                adjacent_pairs.add(frozenset((a, b)))
+    for j in joints:
+        if j["type"] == "fixed":
+            continue
+        for a in groups[find(j["parent"])]:
+            for b in groups[find(j["child"])]:
+                if a != b:
+                    adjacent_pairs.add(frozenset((a, b)))
+
     return {
         "path": path,
         "robot_name": root.get("name"),
@@ -161,9 +254,7 @@ def parse_urdf(urdf_path: str | pathlib.Path = DEFAULT_URDF) -> dict:
         "non_mimic_joints": non_mimic,
         "children_by_parent": children_by_parent,
         "roots": roots,
-        "adjacent_pairs": {
-            frozenset((j["parent"], j["child"])) for j in joints
-        },
+        "adjacent_pairs": adjacent_pairs,
     }
 
 
@@ -177,7 +268,7 @@ def _resolved_urdf_text(
     package_dir: str | pathlib.Path | None = None,
 ) -> str:
     package_dir = pathlib.Path(package_dir or PACKAGE_DIR).resolve()
-    text = pathlib.Path(urdf_path).read_text(encoding="utf-8")
+    text = materialize_urdf_text(urdf_path)
     return text.replace(
         "package://detroit_arm_description", "file://" + str(package_dir)
     )
@@ -275,7 +366,7 @@ def forward_kinematics(model, data, q: np.ndarray) -> None:
 def straight_vectors(model, data, q: np.ndarray):
     """Return the upper-arm (u), forearm (f) and gripper (g) outward axes."""
     forward_kinematics(model, data, q)
-    T_gb = data.oMf[model.getFrameId("gripper_base_link")]
+    T_gb = data.oMf[model.getFrameId("gripper_base")]
     R_upper = data.oMf[model.getFrameId("shoulder_roll_link")].rotation
     R_forearm = data.oMf[model.getFrameId("wrist_roll_link")].rotation
     R_gb = T_gb.rotation
@@ -284,9 +375,10 @@ def straight_vectors(model, data, q: np.ndarray):
     f = R_forearm @ z
 
     # Gripper approach axis: midpoint of the two finger pivot origins in
-    # gripper_base_link, projected onto the opening plane (z = 0).  Reading the
-    # joint origins from the loaded model keeps this correct if the CAD
-    # finger geometry is modified.
+    # gripper_base, projected onto the opening plane (z = 0).  In the REP-199
+    # gripper_base frame +X is already the finger approach direction, so this
+    # evaluates to ~[1, 0, 0]; reading the joint origins keeps it correct if
+    # the CAD finger geometry is modified.
     p_left = np.asarray(
         T_gb.actInv(data.oMi[model.getJointId("left_finger_joint")]).translation
     )
@@ -297,7 +389,7 @@ def straight_vectors(model, data, q: np.ndarray):
     g_local[2] = 0.0
     norm = float(np.linalg.norm(g_local))
     if norm == 0.0:
-        raise ValueError("finger pivot midpoint projects to zero in gripper_base_link")
+        raise ValueError("finger pivot midpoint projects to zero in gripper_base")
     g = R_gb @ (g_local / norm)
     return u, f, g
 
@@ -358,7 +450,7 @@ def load_stl_vertices(path: str | pathlib.Path) -> np.ndarray:
 
 
 class FingerGeometry:
-    """Finger collision-mesh centroids expressed in the wrist_roll_link frame."""
+    """Finger collision-mesh centroids expressed in the gripper_base frame."""
 
     def __init__(self, mesh_dir: str | pathlib.Path = DEFAULT_COLLISION_MESH_DIR):
         mesh_dir = pathlib.Path(mesh_dir)
@@ -377,9 +469,9 @@ class FingerGeometry:
         angles["right_finger_joint"] = float(q_right)
         q = build_q(model, angles)
         forward_kinematics(model, data, q)
-        T_gb = data.oMf[model.getFrameId("gripper_base_link")].copy()
-        T_l = data.oMf[model.getFrameId("left_finger_link")].copy()
-        T_r = data.oMf[model.getFrameId("right_finger_link")].copy()
+        T_gb = data.oMf[model.getFrameId("gripper_base")].copy()
+        T_l = data.oMf[model.getFrameId("left_finger")].copy()
+        T_r = data.oMf[model.getFrameId("right_finger")].copy()
         p_left = np.asarray(T_gb.actInv(T_l.act(self.left_centroid_local)))
         p_right = np.asarray(T_gb.actInv(T_r.act(self.right_centroid_local)))
         return p_left, p_right

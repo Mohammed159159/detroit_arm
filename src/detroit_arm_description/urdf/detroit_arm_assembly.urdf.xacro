@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- Top-level single-arm assembly for detroit_arm_description (REP-199).
+
+     The arm xacro ends at the permanent `flange` / `tool0` arm frames. The
+     gripper is a swappable macro attached to `flange`; replace this include
+     with another gripper macro to change end effectors without touching
+     detroit_arm.urdf.xacro.
+-->
+<robot name="detroit_arm" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="detroit_arm.urdf.xacro" />
+  <xacro:include filename="detroit_gripper.urdf.xacro" />
+
+  <xacro:detroit_arm prefix="" />
+  <xacro:detroit_gripper prefix="" parent="flange">
+    <origin xyz="0 0 0" rpy="0 0 0" />
+  </xacro:detroit_gripper>
+</robot>

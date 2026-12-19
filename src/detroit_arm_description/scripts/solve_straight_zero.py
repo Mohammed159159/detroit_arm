@@ -165,7 +165,7 @@ def main() -> int:
     parser.add_argument(
         "--urdf",
         default=str(uc.DEFAULT_URDF),
-        help="URDF to analyse (default: package urdf/detroit_arm.urdf)",
+        help="URDF/xacro to analyse (default: package urdf/detroit_arm_assembly.urdf.xacro)",
     )
     parser.add_argument(
         "--seed",

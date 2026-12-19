@@ -10,6 +10,7 @@ from that topic, so no `gazebo_ros` (Gazebo Classic) dependency is needed.
 
 import os
 
+import xacro
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
@@ -20,10 +21,10 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     pkg_share = get_package_share_directory('detroit_arm_description')
-    urdf_path = os.path.join(pkg_share, 'urdf', 'detroit_arm.urdf')
-
-    with open(urdf_path, 'r', encoding='utf-8') as urdf_file:
-        robot_description = urdf_file.read()
+    xacro_path = os.path.join(
+        pkg_share, 'urdf', 'detroit_arm_assembly.urdf.xacro'
+    )
+    robot_description = xacro.process_file(xacro_path).toxml()
 
     gz_args = LaunchConfiguration('gz_args')
     entity_name = LaunchConfiguration('entity_name')

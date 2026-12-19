@@ -17,6 +17,11 @@ Fortress (`ign gazebo`), CycloneDDS RMW.
 
 ## Package layout
 
+The Xacro sources are expanded automatically by `display.launch.py` /
+`gazebo.launch.py` and by the verification scripts. The arm-and-gripper split
+follows REP-199 so the gripper can be swapped without touching the arm macro
+(see [REP-199 arm / gripper split and interface frames](#rep-199-arm--gripper-split-and-interface-frames)).
+
 ```
 detroit_arm_description/
 ├── CMakeLists.txt                    # ament_cmake, installs everything to share/
@@ -25,8 +30,8 @@ detroit_arm_description/
 ├── docs/
 │   └── URDF_WORKFLOW.md              # step-by-step maintenance / rebuild methodology
 ├── scripts/
-│   ├── urdf_common.py                # shared URDF/Pinocchio/STL helpers
-│   ├── verify_description.py         # straight-zero, mimic, collision and limit checks
+│   ├── urdf_common.py                # shared URDF/xacro/Pinocchio/STL helpers
+│   ├── verify_description.py         # REP-199 frames, straight-zero, mimic, collision checks
 │   ├── derive_joint_limits.py        # CAD self-contact sweep for position limits
 │   ├── solve_straight_zero.py        # solve + print URDF zero-rebase offsets
 │   ├── generate_collision_meshes.py  # VTK decimation of the visual STLs
@@ -40,7 +45,9 @@ detroit_arm_description/
 │   ├── *.STL                         # detailed visual STLs (9 files)
 │   └── collision/*_collision.STL     # low-poly collision STLs (9 files)
 └── urdf/
-    ├── detroit_arm.urdf              # robot description (single arm + gripper)
+    ├── detroit_arm.urdf.xacro        # 6-DoF arm + REP-199 flange/tool0 (no gripper)
+    ├── detroit_gripper.urdf.xacro    # swappable two-finger gripper macro (gripper_base/fingers/tcp)
+    ├── detroit_arm_assembly.urdf.xacro  # top-level assembly: arm + gripper on flange
     └── detroit_arm.csv               # SolidWorks-to-URDF export metadata (not loaded at runtime)
 ```
 
@@ -57,7 +64,7 @@ entry points are:
 
 | Script | What it does |
 | :-- | :-- |
-| `scripts/verify_description.py` | Runs `check_urdf`, straight-zero, mimic-finger, collision and random-limit checks. |
+| `scripts/verify_description.py` | Runs `check_urdf`, REP-199 frame, straight-zero, mimic-finger, collision and random-limit checks. |
 | `scripts/derive_joint_limits.py` | Sweeps each joint against the collision meshes and reports first-contact boundaries. |
 | `scripts/solve_straight_zero.py` | Solves the straight pose and prints the `origin rpy` values to bake for a new zero. |
 | `scripts/generate_collision_meshes.py` | Rebuilds the low-poly collision STLs with VTK. |
@@ -75,22 +82,27 @@ python3 src/detroit_arm_description/scripts/derive_joint_limits.py
 ## Kinematic tree
 
 ```
-torso_arm_mount_link                       <- massless root link (no inertia)
+torso_arm_mount_link                         <- massless root link (no inertia)
 └─[torso_base_joint, fixed, identity]─> arm_base_link
    └─[shoulder_pitch_joint]─> shoulder_pitch_link
       └─[shoulder_yaw_joint]─> shoulder_yaw_link
          └─[shoulder_roll_joint]─> shoulder_roll_link
             └─[elbow_pitch_joint]─> elbow_pitch_link
                └─[wrist_roll_joint]─> wrist_roll_link
-                  └─[wrist_pitch_joint]─> gripper_base_link
-                     ├─[left_finger_joint]──────────────> left_finger_link
-                     └─[right_finger_joint, mimic ×1]───> right_finger_link
+                  └─[wrist_pitch_joint]─> flange                <- arm macro ends here (REP-199)
+                     ├─[tool0_joint, fixed]─> tool0             <- permanent null-tool frame (+Z out)
+                     └─[gripper_mount_joint, fixed]─> gripper_base  <- swappable gripper macro
+                        ├─[left_finger_joint]─────────────> left_finger
+                        ├─[right_finger_joint, mimic ×1]──> right_finger
+                        └─[gripper_tcp_joint, fixed]──────> gripper_tcp  <- closed-finger tip (+Z out)
 ```
 
 ### Link frames
 
-Each movable link is named after its incoming (driving) joint, while the CAD
-mesh filenames stay unchanged:
+Arm link names follow their incoming joint (with the massless `flange`/`tool0`
+REP-199 interface frames as explicit exceptions), while the STL filenames stay
+unchanged. The gripper links use the REP-199 names `gripper_base`,
+`left_finger`, `right_finger` and `gripper_tcp`.
 
 | Current link name | Incoming joint | Mesh file (unchanged) | Frame sits on |
 | :-- | :-- | :-- | :-- |
@@ -101,9 +113,71 @@ mesh filenames stay unchanged:
 | `shoulder_roll_link` | `shoulder_roll_joint` | `shoulder_yaw_motor.STL` | shoulder roll (upper-arm) motor axis |
 | `elbow_pitch_link` | `elbow_pitch_joint` | `wrist_roll_motor.STL` | elbow pitch motor axis |
 | `wrist_roll_link` | `wrist_roll_joint` | `wrist_pitch_motor.STL` | wrist roll (forearm) motor axis |
-| `gripper_base_link` | `wrist_pitch_joint` | `gripper_base.STL` | wrist pitch motor axis / gripper base |
-| `left_finger_link` | `left_finger_joint` | `left_finger.STL` | left finger hinge axis |
-| `right_finger_link` | `right_finger_joint` (mimic) | `right_finger.STL` | right finger hinge axis |
+| `flange` | `wrist_pitch_joint` | - (massless) | wrist output mounting face, REP-103 `+X` out |
+| `tool0` | `tool0_joint` (fixed) | - (massless) | same point as `flange`, `+Z` out |
+| `gripper_base` | `gripper_mount_joint` (fixed) | `gripper_base.STL` | flush on `flange` (identity mount) |
+| `left_finger` | `left_finger_joint` | `left_finger.STL` | left finger hinge axis |
+| `right_finger` | `right_finger_joint` (mimic) | `right_finger.STL` | right finger hinge axis |
+| `gripper_tcp` | `gripper_tcp_joint` (fixed) | - (massless) | closed-finger working tip, `+Z` out |
+
+### REP-199 arm / gripper split and interface frames
+
+Following REP-199, the arm and the swappable gripper live in separate Xacro
+files and join at the permanent `flange` frame:
+
+| File | Contents / role |
+| :-- | :-- |
+| `urdf/detroit_arm.urdf.xacro` | Macro `detroit_arm` (`prefix`): `torso_arm_mount_link` through `wrist_pitch_joint`, ending with massless `flange` and fixed massless `tool0`. No gripper links. |
+| `urdf/detroit_gripper.urdf.xacro` | Macro `detroit_gripper` (`prefix`, `parent`, `*origin`): fixed mount joint, `gripper_base` (mesh + inertia + collision), `left_finger`, `right_finger`, mimic joint, and massless `gripper_tcp`. |
+| `urdf/detroit_arm_assembly.urdf.xacro` | Top-level assembly: includes both files, expands `detroit_arm`, then attaches `detroit_gripper` to `parent="flange"` with `<origin xyz="0 0 0" rpy="0 0 0" />`. |
+
+```xml
+<xacro:detroit_arm prefix="" />
+<xacro:detroit_gripper prefix="" parent="flange">
+  <origin xyz="0 0 0" rpy="0 0 0" />
+</xacro:detroit_gripper>
+```
+
+To swap the end effector, write another gripper macro (for example a suction
+cup or three-finger hand) that accepts the same `prefix parent *origin` arguments
+and attach it to `flange` in `detroit_arm_assembly.urdf.xacro`; the arm macro and
+its `flange`/`tool0` frames do not change. For a mirrored second arm, pass a
+distinct prefix (for example `prefix="left_"` to both macros and
+`parent="left_flange"` to the gripper).
+
+The REP-199 frames do different jobs:
+
+| Frame | Belongs to | Position/orientation | Geometry/mass | Purpose |
+| :-- | :-- | :-- | :-- | :-- |
+| `flange` | Arm (permanent) | `wrist_pitch_joint` output; REP-103 `+X` out along the wrist mounting face normal | massless, geometry-free | Mechanical/electrical mounting face for any swappable end effector. |
+| `tool0` | Arm (permanent) | Same origin as `flange` (`xyz="0 0 0"`), child with `rpy="0 1.570796326795 0"` so `+Z` points out along `flange` `+X` | massless, geometry-free | Arm controller's null-tool frame (zero tool offset); stays even when a gripper is attached. |
+| `gripper_base` | Gripper macro | Mounted flush on `flange` at identity (`gripper_mount_joint`, `xyz="0 0 0" rpy="0 0 0"`); mesh visual/collision re-expressed by `rpy="0 0 0.712866866794"` | real link (STL mesh, mass, inertia, collision) | Physical root of the gripper subtree; swapped as a unit with the gripper. |
+| `left_finger`, `right_finger` | Gripper macro | Hinge origins re-expressed in the new `gripper_base` frame | real finger links | Finger bodies; `right_finger_joint` mimics the left. |
+| `gripper_tcp` | Gripper macro | Fixed at `xyz="0.170403643780 0.005353623580 -0.001177224526"` in `gripper_base`, `rpy="0 1.570796326795 0"` (`+Z` out) | massless, geometry-free | Functional tool-center point at the midpoint of the closest points of the two closed finger collision meshes (`q = -0.8 rad`), used as the MoveIt/IK grasp target. |
+
+How the split keeps the physical model identical:
+
+* `wrist_pitch_joint` now ends at massless `flange` at the old wrist output
+  origin. Its origin orientation was right-multiplied by the rotation whose
+  columns are `[g_local, y, z]` (with `g_local` the finger-pivot midpoint
+  projected onto the gripper opening plane), making `flange` `+X` equal the
+  gripper approach direction at `q = 0` (`[0.99984222, -0.01776310, 0]`). Its
+  current origin is `xyz="-0.0025589 -0.0015659 0.184"`,
+  `rpy="-3.141592581435 -1.570792653590 0.549196254640"`.
+* The gripper geometry was re-expressed in the new `gripper_base` frame: its
+  mesh origin `rpy="0 0 0.712866866794"`, inertial COM
+  `xyz="0.0619679826357896 0.00510837140685052 0.00144450786961475"` and
+  inertia tensor rotated by the same rigid transform; finger joint origins were
+  rotated by the inverse transform. Inertia eigenvalues and total mass are
+  unchanged.
+* Pinocchio comparison of the pre-split URDF vs the split assembly at `q = 0`
+  and random joint angles: max link translation difference `4.8e-13 m`, max
+  rotation difference `4.5e-13 rad`, world COM difference `5.7e-15 m`,
+  collision geometry placements `4.8e-13`; the straight-zero metrics, mimic
+  finger mirror error and collision clearances are unchanged.
+* `verify_description.py` checks the split structure, massless interface
+  frames, identity flange ↔ gripper_base mount, `tool0`/`gripper_tcp` `+Z`
+  alignment with the approach axis, and TCP coordinates.
 
 ### Global frame (REP-103) and shoulder mounting face
 
@@ -161,8 +235,10 @@ Joint `<axis>` components are the original local CAD axes. Joint `origin rpy`
 values are the **final** orientations after baking the straight-zero offsets
 (see [Straight zero reference](#straight-zero-reference-q--0-open-gripper)) and,
 for `arm_base_link`, after the REP-103 re-expression above; `shoulder_pitch_joint`
-is the only joint whose `origin xyz` also changed (re-expressed in the new
-`arm_base_link` frame). Values are printed to 12 decimal places so re-parsing the
+is the only arm joint whose `origin xyz` changed in that re-expression
+(re-expressed in the new `arm_base_link`). The REP-199 split adds the massless
+`flange`/`tool0`/`gripper_tcp` frames and re-expresses `wrist_pitch_joint` and
+the gripper link frames (see [REP-199 arm / gripper split](#rep-199-arm--gripper-split-and-interface-frames)); values are printed to 12 decimal places so re-parsing the
 URDF preserves the zero pose.
 
 | Joint | Type | Axis (local) | Parent -> Child | Origin xyz (m) | Origin rpy (rad) | Notes |
@@ -173,9 +249,12 @@ URDF preserves the zero pose.
 | `shoulder_roll_joint` | revolute | `0 0 1` | `shoulder_yaw_link` -> `shoulder_roll_link` | `-0.00010241 0.13145 0.00025` | `1.570808624285 1.437503323518 0.000808131592` | J3; axis is the upper-arm / `f3` (z) axis -> Roll |
 | `elbow_pitch_joint` | revolute | `0 0 1` | `shoulder_roll_link` -> `elbow_pitch_link` | `0 0.0036988 -0.15465` | `3.141592502205 1.570796037083 1.570792513645` | J4; Pitch |
 | `wrist_roll_joint` | revolute | `0 0 -1` | `elbow_pitch_link` -> `wrist_roll_link` | `0.061 0 0.0037019` | `1.570803429841 -1.027300797713 1.570790247253` | J5; rotates about the forearm long axis -> Roll |
-| `wrist_pitch_joint` | revolute | `0 0 1` | `wrist_roll_link` -> `gripper_base_link` | `-0.0025589 -0.0015659 0.184` | `-1.570801943272 -0.857929459993 -1.021595751191` | J6; Pitch |
-| `left_finger_joint` | revolute | `0 0 1` | `gripper_base_link` -> `left_finger_link` | `0.074466 -0.064378 -0.026274` | `1.570801296013 -0.752519330054 2.428697182066` | `q = 0` is open; negative `q` closes (provisional limit, see [Joint limits](#joint-limits)) |
-| `right_finger_joint` | revolute | `0 0 -1` | `gripper_base_link` -> `right_finger_link` | `0.074544 -0.064445 0.024209` | `1.570801177238 0.720849330054 2.428703738127` | `<mimic joint="left_finger_joint" multiplier="1" offset="0"/>`; same limits as left finger |
+| `wrist_pitch_joint` | revolute | `0 0 1` | `wrist_roll_link` -> `flange` | `-0.0025589 -0.0015659 0.184` | `-3.141592581435 -1.570792653590 0.549196254640` | J6; Pitch; ends at massless REP-199 `flange` (`+X` out) |
+| `tool0_joint` | fixed | - | `flange` -> `tool0` | `0 0 0` | `0 1.570796326795 0` | permanent controller null-tool frame; `+Z` out along `flange` `+X`, massless |
+| `gripper_mount_joint` | fixed | - | `flange` -> `gripper_base` | `0 0 0` | `0 0 0` | swappable gripper macro mount flush on `flange` |
+| `left_finger_joint` | revolute | `0 0 1` | `gripper_base` -> `left_finger` | `0.098436334958 -1.637868715e-07 -0.026274` | `1.570801296013 -0.752519330054 3.141564048860` | `q = 0` is open; negative `q` closes (provisional limit, see [Joint limits](#joint-limits)) |
+| `right_finger_joint` | revolute | `0 0 -1` | `gripper_base` -> `right_finger` | `0.098539159530 1.637868715e-07 0.024209` | `1.570801177238 0.720849330054 3.141570604921` | `<mimic joint="left_finger_joint" multiplier="1" offset="0"/>`; same limits as left finger |
+| `gripper_tcp_joint` | fixed | - | `gripper_base` -> `gripper_tcp` | `0.170403643780 0.005353623580 -0.001177224526` | `0 1.570796326795 0` | massless functional TCP at closed-finger tip; `+Z` out along approach |
 
 ### Joint limits
 
@@ -329,13 +408,19 @@ u(q) = -R_shoulder_yaw_motor(q) * [0, 0, 1]   # upper-arm outward axis (-z)
 f(q) =  R_wrist_pitch_motor(q)    * [0, 0, 1]   # forearm outward axis (+z)
 g(q) =  R_gripper_base(q)         * g_local      # gripper approach direction
 
-g_local = normalize([0.074505, -0.0644115, 0])
+g_local = normalize([0.098487747244, 0, 0]) = [1, 0, 0]   # in gripper_base
 ```
 
-`[0.074505, -0.0644115, -0.0010325]` is the midpoint between the two finger
-pivot origins in `gripper_base_link`; projecting it onto the gripper opening plane
-(z = 0) gives the approach direction `g_local`. The gripper has no separate
-TCP/tool link yet, so this is the geometric proxy for its approach axis.
+`g_local` is the midpoint between the two finger pivot origins in the REP-199
+`gripper_base` frame (`left_finger_joint` x = `0.098436334958`, right =
+`0.098539159530`), projected onto the gripper opening plane (`z = 0`). In the
+new frame this is exactly `+X`, which is also the `flange`/`gripper_tcp` `+Z`
+outward axis; the helper reads it from the loaded URDF, so it follows a changed
+finger layout. The functional closed-finger TCP is exposed separately as the
+massless `gripper_tcp` link (see
+[REP-199 arm / gripper split and interface frames](#rep-199-arm--gripper-split-and-interface-frames)).
+In the pre-split `gripper_base_link` frame the same physical direction was
+`normalize([0.074505, -0.0644115, 0])`.
 
 `u = f = g` fixes two degrees of freedom but not the roll around the straight
 line, so the method was: hold the eyeballed `q1, q2, q3, q5` fixed (preserving
@@ -438,10 +523,11 @@ Final offsets and new origin orientations:
 | `right_finger_joint` | `0.5943893300591889` | `34.056` | `1.570801177238 0.720849330054 2.428703738127` |
 
 These are the values after the straight-zero bake, before the later REP-103
-`arm_base_link` re-expression. That base-frame change further updates only the
-`shoulder_pitch_joint` origin (`xyz` and `rpy`); its current values are in the
-[joint table](#joint-table), while every other joint row above remains
-unchanged.
+`arm_base_link` re-expression and REP-199 split. The base-frame change further
+updates only the `shoulder_pitch_joint` origin (`xyz` and `rpy`); the REP-199
+split then updates only the `wrist_pitch_joint` origin `rpy` (child `flange`)
+and re-expresses the gripper base/finger frames, without changing the physical
+pose of any link. Current values are in the [joint table](#joint-table).
 
 #### Open gripper
 
@@ -475,7 +561,9 @@ relation stays `q_right = q_left`, and at `q = 0` the gripper is open:
   (five coincident pairs plus small 0.46 mm / 1.3 mm / 2.6 mm gaps), and the
   two fingers do not collide.
 * `urdf/detroit_arm.csv` remains the original CAD-export metadata and does not
-  contain the baked offsets; the runtime description is `urdf/detroit_arm.urdf`.
+  contain the baked offsets or the REP-199 split; the authoritative runtime
+  description is `urdf/detroit_arm_assembly.urdf.xacro` (expanded by `xacro` into
+  `detroit_arm.urdf.xacro` + `detroit_gripper.urdf.xacro`).
 
 These invariants are automated by
 `src/detroit_arm_description/scripts/verify_description.py`; the full command
@@ -536,8 +624,8 @@ REP-103 frame): `T_torso_arm_base_link = T_torso_arm_mount_link * T_joint_origin
   `R_torso_arm_mount_link` (base axes expressed in torso coordinates) and convert it to
   URDF fixed-axis RPY with `R = Rz(yaw) Ry(pitch) Rx(roll)`.
 * For a left-side or mirrored arm, put that mount pose (and mirroring
-  orientation if the geometry is mirrored) on `torso_base_joint` or in a
-  future xacro macro; do not re-edit the single-arm `arm_base_link` frame.
+  orientation if the geometry is mirrored) on `torso_base_joint` or in an
+  outer xacro macro; do not re-edit the single-arm `arm_base_link` frame.
 * If you add a torso model, keep a massless root link for KDL (for example
   keep `torso_arm_mount_link` as the massless global frame), put torso mass on a child
   link, and attach `arm_base_link` with this fixed mount joint.
@@ -593,8 +681,8 @@ originally called them `shoulder_roll_motor`, `roll_part`, `shoulder_yaw_motor`,
 | `wrest_pich_joint` | `wrist_pitch_joint` | joint | `wrest` / `pich` typos |
 | `wrest_yaw_motor` (mesh `wrist_roll_motor.STL`) | `elbow_pitch_link` | link | `wrest` typo; renamed to incoming `elbow_pitch_joint` |
 | `wrest_pich_motor` (mesh `wrist_pitch_motor.STL`) | `wrist_roll_link` | link | `wrest` / `pich` typos; renamed to incoming `wrist_roll_joint` |
-| `gripepr_base` (mesh `gripper_base.STL`) | `gripper_base_link` | link | `gripepr` typo; renamed to gripper base |
-| `right_finger_mimk` (mesh `right_finger.STL`) | `right_finger_link` | link | `mimk` typo; renamed to incoming `right_finger_joint` |
+| `gripepr_base` (mesh `gripper_base.STL`) | `gripper_base` | link | `gripepr` typo; now the REP-199 gripper-base link |
+| `right_finger_mimk` (mesh `right_finger.STL`) | `right_finger` | link | `mimk` typo; now the REP-199 finger link |
 
 `urdf/detroit_arm.csv` (the SolidWorks exporter metadata) was updated with the
 same joint names and mesh filenames, and its right-finger row was updated to
@@ -602,22 +690,23 @@ the re-parented origin below.
 
 ### Mimic joint
 
-The SolidWorks exporter chained the right finger **as a child of `left_finger_link`**
-(`parent=left_finger_link`, origin `0.0078475 0.049869 0`). That is wrong for a
+The SolidWorks exporter chained the right finger **as a child of `left_finger`**
+(`parent=left_finger`, origin `0.0078475 0.049869 0`). That is wrong for a
 mimic: the right finger would orbit the left finger's pivot and rotate twice
 (parent rotation + mimic rotation).
 
 Applied:
 
-* `right_finger_joint` re-parented to **`gripper_base_link`**.
+* `right_finger_joint` re-parented to **`gripper_base`**.
 * At the original CAD zero, the re-parented joint origin was
   `xyz="0.074544 -0.064445 0.024209"`, `rpy="1.5708 0.12646 2.428701"`
-  (identical zero-pose geometry; pivots 5.05 cm apart along `gripper_base_link` z).
-  The straight-zero rebase below shifts this joint's `rpy` again; the current
-  value is in the joint table above (`xyz` is unchanged).
+  (identical zero-pose geometry; pivots 5.05 cm apart along `gripper_base` z).
+  The straight-zero rebase below shifts this joint's `rpy` again, and the
+  REP-199 split re-expresses it in the new `gripper_base` frame; the current
+  value is in the joint table above.
 * Added `<mimic joint="left_finger_joint" multiplier="1" offset="0"/>`.
   The two finger axes are anti-parallel (`(0.654, 0.756, 0)` vs
-  `(-0.654, -0.756, 0)` in `gripper_base_link`), so **multiplier `1`** produces a
+  `(-0.654, -0.756, 0)` in `gripper_base`), so **multiplier `1`** produces a
   symmetric mirror motion; `multiplier="-1"` was tested and is asymmetric
   (15.5 mm mirror error vs 0.4 mm).
 * With the straight-zero offsets, `q = 0` is the **open** position (see
@@ -684,9 +773,9 @@ not have to load and collide ~370k triangles (17.7 MB, dominated by the 13 MB
 | `shoulder_roll_link` | 252,372 | 4,000 | 5.63 mm | 2.02 mm | 195 KB |
 | `elbow_pitch_link` | 11,370 | 1,199 | 1.84 mm | 0.92 mm | 59 KB |
 | `wrist_roll_link` | 16,842 | 2,000 | 4.55 mm | 0.92 mm | 98 KB |
-| `gripper_base_link` | 41,526 | 2,399 | 1.93 mm | 1.30 mm | 117 KB |
-| `left_finger_link` | 6,386 | 599 | 1.09 mm | 0.57 mm | 29 KB |
-| `right_finger_link` | 5,818 | 600 | 1.01 mm | 0.35 mm | 29 KB |
+| `gripper_base` | 41,526 | 2,399 | 1.93 mm | 1.30 mm | 117 KB |
+| `left_finger` | 6,386 | 599 | 1.09 mm | 0.57 mm | 29 KB |
+| `right_finger` | 5,818 | 600 | 1.01 mm | 0.35 mm | 29 KB |
 | **Total** | **370,490** | **14,896 (4.0%)** | - | - | **728 KB** |
 
 Generated with VTK quadric decimation (volume preservation on, duplicate STL
@@ -719,7 +808,7 @@ packages are listed in **`install_dependencies.sh`** (workspace root):
 
 | Group | Packages | Why |
 | :-- | :-- | :-- |
-| URDF / mesh tooling | `ros-humble-urdf`, `ros-humble-xacro`, `python3-vtk9` | `check_urdf`, future xacro macros, collision-mesh decimation |
+| URDF / mesh tooling | `ros-humble-urdf`, `ros-humble-xacro`, `python3-vtk9` | `check_urdf`, xacro expansion, collision-mesh decimation |
 | Visualisation | `ros-humble-robot-state-publisher`, `ros-humble-joint-state-publisher`, `ros-humble-joint-state-publisher-gui`, `ros-humble-rviz2` | `display.launch.py` |
 | Simulation | `ros-humble-ros-gz`, `ros-humble-ros-gz-sim`, `ros-humble-ros-gz-bridge`, `ros-humble-ros-gz-interfaces` | Gazebo Fortress bridge; Gazebo itself is `ign gazebo` (6.18 installed) |
 | MoveIt 2 | `ros-humble-moveit`, `ros-humble-moveit-setup-assistant`, `ros-humble-moveit-configs-utils` | planning, Servo, Setup Assistant, config package generation |
@@ -798,8 +887,8 @@ installed (it logs a hint and still starts `robot_state_publisher`).
   until the gripper linkage/travel is measured. Before running on hardware,
   verify true mechanical stops, harness twist limits and torso clearance, and
   keep the runtime speed cap ≤ 1.0 rad/s during bring-up.
-* No `xacro` yet - plain URDF. Will be converted when mirroring to
-  `left_arm` / `right_arm` and adding the torso.
+* Xacro split is in place for this single arm + `detroit_gripper`; still missing
+  additional end-effector macros beyond `detroit_gripper`.
 * Single arm only; still missing: mirrored second arm, torso/head links.
 * No SRDF, no `<ros2_control>` block, no Gazebo `<gazebo>` plugins yet.
   The straight-zero collision check still has the expected adjacent-link CAD
@@ -810,8 +899,10 @@ installed (it logs a hint and still starts `robot_state_publisher`).
   ROBSTRIDE joints (including the finger joint) must be measured with a
   bench/jig reference and written into firmware/`ros2_control` homing
   (`q_new = q_raw - theta_i`).
-* No explicit `tool0`/TCP frame yet; the gripper approach axis used for the
-  straight solve is inferred from the finger-pivot midpoint.
+* `tool0` and `gripper_tcp` are geometric reference frames only: their offsets
+  come from CAD/kinematics (identity +Z-out for `tool0`; closed-finger collision
+  midpoint for `gripper_tcp`). Verify and calibrate the real grasp/tool offset on
+  hardware before using them for motion.
 * `right_finger_joint` mimic: confirm on hardware the finger opening/closing
   sign and travel. CAD geometry says `q = 0` is open, negative `q` closes and
   positive `q` opens further until the CAD contact at ≈ +0.50 rad; hard stops

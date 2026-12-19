@@ -2,9 +2,12 @@
 
 This document records how the current single-arm description was produced and
 verified, so the same process can be repeated after a CAD, mesh or URDF change.
-The authoritative runtime description is `urdf/detroit_arm.urdf`;
-`urdf/detroit_arm.csv` is SolidWorks export metadata and is **not** loaded at
-runtime.
+The authoritative runtime description is
+`urdf/detroit_arm_assembly.urdf.xacro`, which includes
+`urdf/detroit_arm.urdf.xacro` (6-DoF arm ending at the REP-199 `flange`/`tool0`)
+and `urdf/detroit_gripper.urdf.xacro` (swappable gripper macro ending at
+`gripper_tcp`). `urdf/detroit_arm.csv` is SolidWorks export metadata and is
+**not** loaded at runtime.
 
 For the detailed results and derivations, see the main
 [`README.md`](../README.md). This file is the repeatable procedure and the
@@ -14,7 +17,9 @@ script reference.
 
 ## 1. Scope and conventions
 
-* One 6-DoF arm plus a two-finger gripper, rooted at a massless `torso_arm_mount_link`.
+* One 6-DoF arm plus a two-finger gripper, rooted at a massless `torso_arm_mount_link`,
+  split into swappable Xacro macros at the REP-199 permanent `flange`/`tool0`
+  arm interface.
 * The global frame is REP-103 (`X` forward, `Y` left, `Z` up) and `arm_base_link`
   sits on the shoulder mounting face (origin at face centre, `+Y` = outward
   mounting-face normal / shoulder pitch axis, `+X` = horizontal forward
@@ -24,18 +29,21 @@ script reference.
 * `q = 0` means **straight arm + open gripper**. This is a URDF convention;
   physical encoder zero/homing is still a hardware-calibration task.
 * Joint names follow the Roll / Pitch / Yaw convention (tool-axis based); link
-  and mesh names retain the CAD names. See the README section
-  *“Joint naming convention (Roll / Pitch / Yaw)”*.
+  frames follow REP-199 / incoming-joint names (`flange`, `tool0`, `gripper_base`,
+  `left_finger`, `right_finger`, `gripper_tcp` for the interfaces), while mesh
+  filenames retain the CAD names. See the README section
+  *“Joint naming convention (Roll / Pitch / Yaw)”* and
+  *“REP-199 arm / gripper split and interface frames”*.
 * Position limits combine **CAD self-contact geometry** with chosen working
   ranges. They are **not** measured mechanical hard stops. The three ±90°
   ranges and the finger bounds are deliberately marked as soft/provisional
   until checked on hardware.
 
-Before changing the description, keep a copy of the current URDF and README so
-you can compare forward kinematics and collision behaviour:
+Before changing the description, keep a copy of the current Xacro sources and
+README so you can compare forward kinematics and collision behaviour:
 
 ```bash
-cp src/detroit_arm_description/urdf/detroit_arm.urdf /tmp/detroit_arm_before.urdf
+cp -r src/detroit_arm_description/urdf /tmp/detroit_arm_urdf_before
 cp src/detroit_arm_description/README.md /tmp/detroit_arm_README_before.md
 ```
 
@@ -72,8 +80,8 @@ the URDF before loading the model; no source file is modified.
 
 | Script | Purpose | Main requirements |
 | :-- | :-- | :-- |
-| `scripts/urdf_common.py` | Shared URDF parser, Pinocchio model/geometry context, straight-axis metrics, finger geometry, collision helpers. | `numpy`, `pinocchio` |
-| `scripts/verify_description.py` | `check_urdf`, root/limit checks, straight-zero, mimic finger, collision at zero, random sampling inside limits. | `numpy`, `pinocchio` |
+| `scripts/urdf_common.py` | Shared Xacro-expanding URDF parser, Pinocchio model/geometry context, straight-axis metrics, finger geometry, collision helpers. | `numpy`, `pinocchio`, `xacro` |
+| `scripts/verify_description.py` | `check_urdf` on the expanded URDF, root/limit checks, REP-199 frame checks, straight-zero, mimic finger, collision at zero, random sampling inside limits. | `numpy`, `pinocchio`, `xacro` |
 | `scripts/derive_joint_limits.py` | Sweeps every non-mimic joint against the collision meshes and reports first CAD contact in each direction. | `numpy`, `pinocchio` |
 | `scripts/solve_straight_zero.py` | Solves the straight pose and prints the `theta_i` offsets and new joint-origin `rpy` values for a zero rebase. | `numpy`, `pinocchio` |
 | `scripts/generate_collision_meshes.py` | Rebuilds `meshes/collision/*.STL` from the visual STLs with VTK quadric decimation. | `vtk` (`python3-vtk9`) |
@@ -101,8 +109,8 @@ the URDF before loading the model; no source file is modified.
    * `wrest_pich_joint` → `wrist_pitch_joint`
    * `wrest_yaw_motor` → `elbow_pitch_link` (mesh still `wrist_roll_motor.STL`)
    * `wrest_pich_motor` → `wrist_roll_link` (mesh still `wrist_pitch_motor.STL`)
-   * `gripepr_base` → `gripper_base_link` (mesh still `gripper_base.STL`)
-   * `right_finger_mimk` → `right_finger_link` (mesh still `right_finger.STL`)
+   * `gripepr_base` → `gripper_base` (mesh still `gripper_base.STL`)
+   * `right_finger_mimk` → `right_finger` (mesh still `right_finger.STL`)
 
    Joints follow the Roll/Pitch/Yaw naming convention; meshes keep the CAD part
    filenames.
@@ -119,14 +127,21 @@ the URDF before loading the model; no source file is modified.
    | `shoulder_roll_link` | `shoulder_roll_joint` | `shoulder_yaw_motor.STL` |
    | `elbow_pitch_link` | `elbow_pitch_joint` | `wrist_roll_motor.STL` |
    | `wrist_roll_link` | `wrist_roll_joint` | `wrist_pitch_motor.STL` |
-   | `gripper_base_link` | `wrist_pitch_joint` | `gripper_base.STL` |
-   | `left_finger_link` | `left_finger_joint` | `left_finger.STL` |
-   | `right_finger_link` | `right_finger_joint` (mimic) | `right_finger.STL` |
+   | `flange` | `wrist_pitch_joint` | - (REP-199 massless arm interface) |
+   | `tool0` | `tool0_joint` (fixed) | - (REP-199 massless arm null-tool frame) |
+   | `gripper_base` | `gripper_mount_joint` (fixed) | `gripper_base.STL` |
+   | `left_finger` | `left_finger_joint` | `left_finger.STL` |
+   | `right_finger` | `right_finger_joint` (mimic) | `right_finger.STL` |
+   | `gripper_tcp` | `gripper_tcp_joint` (fixed) | - (REP-199 massless TCP) |
 
    Update any frame lookups in helper scripts (`urdf_common.py`,
    `verify_description.py`) and the RViz fixed frame when these change; the
-   collision-mesh generator keys remain mesh stems. Verify the tree with
-   `check_urdf` (single chain `arm_base_link` → fingers, no broken links).
+   collision-mesh generator keys remain mesh stems. The arm macro ends at
+   `flange`/`tool0`; `detroit_gripper` mounts `gripper_base` flush on `flange`
+   with the macro `origin` block and contains the fingers and `gripper_tcp`.
+   Verify the expanded tree with `check_urdf` (`xacro` the top-level
+   `detroit_arm_assembly.urdf.xacro` first; the verification script does this
+   automatically).
 5. Fix CAD link-frame orientation errors **without changing joint frames**.
    The current case is `shoulder_yaw_link`, which is rotated `Ry(π)` (180° about the
    link-frame Y-axis) so its lower mounting tab sits on the `+Z` spoked rotor
@@ -212,7 +227,7 @@ rotation as fixed-axis RPY (`R = Rz(yaw) Ry(pitch) Rx(roll)`). Example:
 ```
 
 For a left-side/mirrored arm, put the corresponding mount pose and mirroring
-transform on `torso_base_joint` (or future xacro), not inside `arm_base_link`.
+transform on `torso_base_joint` (or an outer xacro macro), not inside `arm_base_link`.
 When a torso model is added, keep a massless root link for KDL, put torso
 inertia on a child link, and attach `arm_base_link` with this fixed joint. If the
 `arm_base_link` local frame itself must be redesigned (new mounting face or
@@ -222,17 +237,17 @@ README tables/comments. Do not move downstream geometry relative to its links.
 
 ### Step 3 — Repair the mimic finger
 
-The SolidWorks export chained the right finger under `left_finger_link`. That is
+The SolidWorks export chained the right finger under `left_finger`. That is
 wrong for a mimic: the right finger would orbit the left pivot and receive the
 parent rotation as well as its own mimic rotation.
 
-1. Re-parent `right_finger_joint` to **`gripper_base_link`**.
+1. Re-parent `right_finger_joint` to **`gripper_base`**.
 2. Keep the joint origin that reproduces the same zero-pose geometry.
 3. Add the mimic relation:
    ```xml
    <mimic joint="left_finger_joint" multiplier="1" offset="0"/>
    ```
-   The two finger axes are anti-parallel in `gripper_base_link`, so multiplier `1`
+   The two finger axes are anti-parallel in `gripper_base`, so multiplier `1`
    gives symmetric motion. Multiplier `-1` is asymmetric (the verification
    script reports ~56.7 mm mirror error over the current range versus ~0.6 mm
    for `+1`).
@@ -252,12 +267,17 @@ u(q) = -R_shoulder_yaw_motor(q) · [0, 0, 1]   # upper-arm outward axis
 f(q) =  R_wrist_pitch_motor(q)   · [0, 0, 1]   # forearm outward axis
 g(q) =  R_gripper_base(q)        · g_local      # gripper approach direction
 
-g_local = normalize(project_z0(midpoint(left/right finger pivot origins)))
+g_local = normalize(project_z0(midpoint(left/right finger pivot origins))) = [1, 0, 0]
 ```
 
-`g_local` is the midpoint of the two finger joint origins expressed in
-`gripper_base_link`, projected onto the gripper opening plane (`z = 0`). The helper
-reads it from the loaded URDF, so it follows a changed finger layout.
+`g_local` is the midpoint of the two finger joint origins expressed in the
+REP-199 `gripper_base` frame (where `+X` is the approach direction matching
+`flange`/`tool0`), projected onto the gripper opening plane (`z = 0`). The helper
+reads it from the loaded URDF, so it follows a changed finger layout. (Before
+the REP-199 split, the same physical direction in `gripper_base_link` was
+`normalize([0.074505, -0.0644115, 0])`.) The functional closed-finger TCP is
+the massless `gripper_tcp` link; the straight-solve axis remains the
+finger-pivot midpoint.
 
 The documented solve held the eyeballed `q1, q2, q3, q5` fixed and solved
 `q4, q6` by least squares on the residual `[u - f; g - f]` (6 residuals,
@@ -391,24 +411,31 @@ Notes:
 source /opt/ros/humble/setup.bash
 cd /home/mohany/Projects/gp/arm
 
-check_urdf src/detroit_arm_description/urdf/detroit_arm.urdf
+xacro src/detroit_arm_description/urdf/detroit_arm_assembly.urdf.xacro \
+  > /tmp/detroit_arm_expanded.urdf
+check_urdf /tmp/detroit_arm_expanded.urdf
 python3 src/detroit_arm_description/scripts/verify_description.py --samples 1500
 python3 src/detroit_arm_description/scripts/derive_joint_limits.py
 ```
 
-`verify_description.py` checks:
+`verify_description.py` expands the Xacro itself and checks:
 
-1. `check_urdf` parses; exactly one root link; the root is massless; all eight
-   movable joints are revolute with valid limits; `q = 0` lies inside every
-   limit interval.
-2. Straight-zero: `u`, `f`, `g` collinear within `0.01 deg`; reports the arm
+1. `check_urdf` parses the expanded URDF; exactly one root link; the root is
+   massless; all eight movable joints are revolute with valid limits; `q = 0`
+   lies inside every limit interval.
+2. REP-199 arm/gripper interface: `flange`, `tool0`, `gripper_base`,
+   `left_finger`, `right_finger`, `gripper_tcp` links and their joints exist;
+   the three reference frames are massless/geometry-free; `gripper_base` mounts
+   on `flange` at identity; `tool0` and `gripper_tcp` have `+Z` aligned with the
+   approach axis and `gripper_tcp` sits at the documented closed-finger tip.
+3. Straight-zero: `u`, `f`, `g` collinear within `0.01 deg`; reports the arm
    Jacobian condition number and warns that the straight pose is singular.
-3. Mimic finger: axes anti-parallel; centroid separation at zero (~100.45 mm,
+4. Mimic finger: axes anti-parallel; centroid separation at zero (~100.45 mm,
    open); multiplier `+1` is symmetric; fingers do not interpenetrate at the
    lower limit.
-4. Collision at `q = 0`: no non-adjacent collision; adjacent CAD overlaps are
+5. Collision at `q = 0`: no non-adjacent collision; adjacent CAD overlaps are
    listed and excluded.
-5. Random configurations inside the URDF limits (mimic applied): no
+6. Random configurations inside the URDF limits (mimic applied): no
    non-adjacent collisions. With `--samples 1500 --seed 1` the current minimum
    clearance is 4.30 mm.
 
@@ -427,12 +454,18 @@ source install/setup.bash
 The package installs `config/`, `launch/`, `meshes/`, `urdf/`, `docs/`,
 `scripts/` and `README.md` into
 `install/detroit_arm_description/share/detroit_arm_description/`. Confirm the
-runtime description matches the source:
+runtime Xacro sources match the installed copies:
 
 ```bash
-diff -u \
-  src/detroit_arm_description/urdf/detroit_arm.urdf \
-  install/detroit_arm_description/share/detroit_arm_description/urdf/detroit_arm.urdf
+diff -rq \
+  src/detroit_arm_description/urdf/detroit_arm_assembly.urdf.xacro \
+  install/detroit_arm_description/share/detroit_arm_description/urdf/detroit_arm_assembly.urdf.xacro
+diff -rq \
+  src/detroit_arm_description/urdf/detroit_arm.urdf.xacro \
+  install/detroit_arm_description/share/detroit_arm_description/urdf/detroit_arm.urdf.xacro
+diff -rq \
+  src/detroit_arm_description/urdf/detroit_gripper.urdf.xacro \
+  install/detroit_arm_description/share/detroit_arm_description/urdf/detroit_gripper.urdf.xacro
 
 diff -rq \
   src/detroit_arm_description/meshes \
@@ -446,7 +479,7 @@ ros2 launch detroit_arm_description display.launch.py
 ros2 launch detroit_arm_description gazebo.launch.py gz_args:='-r -s -v 4 empty.sdf'
 ```
 
-There is no `xacro`, SRDF, `<ros2_control>` block or Gazebo plugin set yet; the
+There is no SRDF, `<ros2_control>` block or Gazebo plugin set yet; the
 current package is the verified description stage.
 
 ---
@@ -460,10 +493,16 @@ Current state (single arm):
   identity, and `arm_base_link` origin is the shoulder mounting face centre with
   `+Y` = pitch axis / face normal, straight arm along
   `[0.99984222, -0.01776310, 0]` (`1.018 deg` right of `+X`).
-* Link frames are named after their incoming joints (`shoulder_pitch_link`,
-  `shoulder_yaw_link`, `shoulder_roll_link`, `elbow_pitch_link`,
-  `wrist_roll_link`, `gripper_base_link`, `left_finger_link`,
-  `right_finger_link`); STL filenames are unchanged.
+* Link frames follow REP-199 and incoming-joint names:
+  `shoulder_pitch_link`, `shoulder_yaw_link`, `shoulder_roll_link`,
+  `elbow_pitch_link`, `wrist_roll_link`, then the massless arm interface
+  `flange`/`tool0`, the swappable gripper `gripper_base`, `left_finger`,
+  `right_finger`, and massless `gripper_tcp`; STL filenames are unchanged.
+* The arm/gripper Xacro split is in place:
+  `detroit_arm.urdf.xacro` (arm macro `detroit_arm`), `detroit_gripper.urdf.xacro`
+  (swappable `detroit_gripper` macro with `prefix`, `parent`, `*origin`), and
+  `detroit_arm_assembly.urdf.xacro` (includes both and mounts the gripper on
+  `flange`).
 * Straight residual `5.403e-06`; axis angles `0.000227 / 0.000210 /
   0.000016 deg` (`u-f / f-g / u-g`).
 * Arm Jacobian condition number at the straight pose `≈6.7e8` (expected
@@ -474,7 +513,8 @@ Current state (single arm):
   non-adjacent clearance `4.30 mm` (finger–finger).
 * `shoulder_yaw_link` visual/collision/inertial are rotated `Ry(π)` in the link
   frame (joint frames unchanged); elbow CAD contacts are `-2.817 / +2.829 rad`.
-* `check_urdf` succeeds and the installed URDF matches the source.
+* `check_urdf` succeeds on the expanded assembly and the installed Xacro
+  sources match the source.
 
 Still requires hardware verification:
 
@@ -483,8 +523,8 @@ Still requires hardware verification:
 * torso clearance (especially the `shoulder_yaw` positive range);
 * gripper linkage travel, finger opening/closing sign, and grasp force/current
   limits;
-* a real `tool0`/TCP frame (the current approach axis is the finger-pivot
-  midpoint proxy);
+* calibrate the CAD-derived `tool0`/`gripper_tcp` offsets and real grasp point
+  on hardware;
 * SRDF allowed-collision matrix, `ros2_control`, and MoveIt/Gazebo integration.
 
 ---
@@ -493,8 +533,10 @@ Still requires hardware verification:
 
 | Symptom | Cause / action |
 | :-- | :-- |
+| `xacro: command not found` | `source /opt/ros/humble/setup.bash`; install `ros-humble-xacro`. |
 | `check_urdf: command not found` | `source /opt/ros/humble/setup.bash`; install `ros-humble-urdf`. |
-| Pinocchio cannot find `package://...` meshes | The helpers rewrite URIs to `file://`; use the scripts rather than calling `pin.buildModelFromUrdf` directly on the source URDF. |
+| `check_urdf` rejects `.xacro` input | Expand it first (`xacro ... > /tmp/model.urdf`); `check_urdf` only reads plain URDF. |
+| Pinocchio cannot find `package://...` meshes | The helpers rewrite URIs to `file://`; use the scripts rather than calling `pin.buildModelFromUrdf` directly on the source Xacro/URDF. |
 | `vtk Python module not found` | `sudo apt install python3-vtk9`. |
 | KDL complains about root-link inertia | Keep `torso_arm_mount_link` massless and put inertia on `arm_base_link` or below. |
 | Need to mount the arm on a torso | Edit only `torso_base_joint` (`xyz/rpy` = pose of `arm_base_link` mount frame in `torso_arm_mount_link`); keep `arm_base_link` geometry and downstream joints unchanged. |

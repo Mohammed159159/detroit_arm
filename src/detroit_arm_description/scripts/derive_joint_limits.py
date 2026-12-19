@@ -98,7 +98,7 @@ def main() -> int:
     parser.add_argument(
         "--urdf",
         default=str(uc.DEFAULT_URDF),
-        help="URDF to sweep (default: package urdf/detroit_arm.urdf)",
+        help="URDF/xacro to sweep (default: package urdf/detroit_arm_assembly.urdf.xacro)",
     )
     parser.add_argument(
         "--joint",
