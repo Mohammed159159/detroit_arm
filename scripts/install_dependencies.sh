@@ -36,6 +36,7 @@ PACKAGES=(
   ros-humble-ros-gz-sim
   ros-humble-ros-gz-bridge
   ros-humble-ros-gz-interfaces
+  ros-humble-ign-ros2-control
 
   # --- MoveIt 2 (planning, Servo, Setup Assistant, config helpers) ----------
   ros-humble-moveit
