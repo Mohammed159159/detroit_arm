@@ -25,6 +25,8 @@ mounted on a semi-humanoid torso.
 
 ## Project Structure
 
+![dual_arm](../docs/dual_arm.png "dual_arm.png")
+
 ```
 detroit_arm/
 ├── description/           # ROS 2 package (detroit_arm_description)
