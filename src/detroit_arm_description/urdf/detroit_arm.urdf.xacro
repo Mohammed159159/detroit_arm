@@ -20,7 +20,7 @@
     type="fixed">
     <origin
       xyz="0 0 0"
-      rpy="0 0 ${3.141592653590 if flip_shoulder else 0.0}" />
+      rpy="0 0 0" />
     <parent
       link="${prefix}torso_arm_mount_link" />
     <child
@@ -34,25 +34,28 @@
          axis), +X is the horizontal forward projection of the straight-arm
          line, +Z = X x Y (up). The mesh/CAD frame expressed in this frame is
          the visual/collision origin xyz/rpy below; inertial is transformed
-         with the same rigid transform so the physical part is unchanged. -->
+         with the same rigid transform so the physical part is unchanged.
+         When flip_shoulder=true, all elements are pre-multiplied by Rz(pi)
+         to keep the mesh/motor in the same physical spot while rotating
+         the frame by 180 deg around +Z. -->
     <inertial>
       <origin
-        xyz="-2.2862929e-05 -0.028885903895 -5.4156224e-05"
+        xyz="${'2.2862929e-05 0.028885903895 -5.4156224e-05' if flip_shoulder else '-2.2862929e-05 -0.028885903895 -5.4156224e-05'}"
         rpy="0 0 0" />
       <mass
         value="0.0922859006676134" />
       <inertia
         ixx="7.88617652541681e-05"
         ixy="-5.4872686502733e-08"
-        ixz="1.56706393271375e-06"
+        ixz="${-1.56706393271375e-06 if flip_shoulder else 1.56706393271375e-06}"
         iyy="0.000142801901403345"
-        iyz="8.77524035367331e-08"
+        iyz="${-8.77524035367331e-08 if flip_shoulder else 8.77524035367331e-08}"
         izz="7.87900935583154e-05" />
     </inertial>
     <visual>
       <origin
-        xyz="0.129216716881 -0.190611 -0.076196224599"
-        rpy="0.321548804295 -0.168220298069 2.300642906559" />
+        xyz="${'-0.129216716881 0.190611 -0.076196224599' if flip_shoulder else '0.129216716881 -0.190611 -0.076196224599'}"
+        rpy="${'0.321548804295 -0.168220298069 -0.840949747031' if flip_shoulder else '0.321548804295 -0.168220298069 2.300642906559'}" />
       <geometry>
         <mesh
           filename="package://detroit_arm_description/meshes/base_link.STL" />
@@ -65,8 +68,8 @@
     </visual>
     <collision>
       <origin
-        xyz="0.129216716881 -0.190611 -0.076196224599"
-        rpy="0.321548804295 -0.168220298069 2.300642906559" />
+        xyz="${'-0.129216716881 0.190611 -0.076196224599' if flip_shoulder else '0.129216716881 -0.190611 -0.076196224599'}"
+        rpy="${'0.321548804295 -0.168220298069 -0.840949747031' if flip_shoulder else '0.321548804295 -0.168220298069 2.300642906559'}" />
       <geometry>
         <mesh
           filename="package://detroit_arm_description/meshes/collision/base_link_collision.STL" />
@@ -116,9 +119,10 @@
   <joint
     name="${prefix}shoulder_pitch_joint"
     type="revolute">
+    <!-- flip_shoulder=true: origin pre-multiplied by Rz(pi) -->
     <origin
-      xyz="0 -0.034351314016 0"
-      rpy="1.570796326795 0.316705328104 3.141592653590" />
+      xyz="0 ${0.034351314016 if flip_shoulder else -0.034351314016} 0"
+      rpy="1.570796326795 0.316705328104 ${0.0 if flip_shoulder else 3.141592653590}" />
     <parent
       link="${prefix}arm_base_link" />
     <child
