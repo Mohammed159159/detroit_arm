@@ -1,4 +1,6 @@
-# detroit_arm
+# detroit_arm 🦾
+
+![dual_arm](./docs/dual_arm.png "dual_arm.png")
 
 ## Project Overview
 
@@ -24,8 +26,6 @@ mounted on a semi-humanoid torso.
 - **Launch Files**: display.launch.py, gazebo.launch.py with configurable urdf argument
 
 ## Project Structure
-
-![dual_arm](../docs/dual_arm.png "dual_arm.png")
 
 ```
 detroit_arm/
