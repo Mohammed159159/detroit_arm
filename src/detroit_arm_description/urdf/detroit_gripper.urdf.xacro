@@ -49,9 +49,9 @@
           filename="package://detroit_arm_description/meshes/gripper_base.STL" />
       </geometry>
       <material
-        name="">
+        name="detroit_graphite">
         <color
-          rgba="0.749019607843137 0.749019607843137 0.749019607843137 1" />
+          rgba="0.12 0.16 0.22 1.0" />
       </material>
     </visual>
     <collision>
@@ -89,9 +89,9 @@
           filename="package://detroit_arm_description/meshes/left_finger.STL" />
       </geometry>
       <material
-        name="">
+        name="detroit_ice">
         <color
-          rgba="0.901960784313726 0.901960784313726 0.901960784313726 1" />
+          rgba="0.72 0.91 0.98 1.0" />
       </material>
     </visual>
     <collision>
@@ -147,9 +147,9 @@
           filename="package://detroit_arm_description/meshes/right_finger.STL" />
       </geometry>
       <material
-        name="">
+        name="detroit_ice">
         <color
-          rgba="0.901960784313726 0.901960784313726 0.901960784313726 1" />
+          rgba="0.72 0.91 0.98 1.0" />
       </material>
     </visual>
     <collision>
@@ -200,5 +200,34 @@
     <child
       link="${prefix}gripper_tcp" />
   </joint>
+
+  <!-- Gazebo Fortress PBR material overrides (Detroit: Become Human / CyberLife palette) -->
+  <gazebo reference="${prefix}gripper_base">
+    <visual>
+      <material>
+        <ambient>0.12 0.16 0.22 1.0</ambient>
+        <diffuse>0.12 0.16 0.22 1.0</diffuse>
+        <specular>0.40 0.45 0.52 1.0</specular>
+      </material>
+    </visual>
+  </gazebo>
+  <gazebo reference="${prefix}left_finger">
+    <visual>
+      <material>
+        <ambient>0.60 0.82 0.92 1.0</ambient>
+        <diffuse>0.72 0.91 0.98 1.0</diffuse>
+        <specular>0.50 0.70 0.80 1.0</specular>
+      </material>
+    </visual>
+  </gazebo>
+  <gazebo reference="${prefix}right_finger">
+    <visual>
+      <material>
+        <ambient>0.60 0.82 0.92 1.0</ambient>
+        <diffuse>0.72 0.91 0.98 1.0</diffuse>
+        <specular>0.50 0.70 0.80 1.0</specular>
+      </material>
+    </visual>
+  </gazebo>
   </xacro:macro>
 </robot>

@@ -61,9 +61,9 @@
           filename="package://detroit_arm_description/meshes/base_link.STL" />
       </geometry>
       <material
-        name="">
+        name="detroit_slate">
         <color
-          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+          rgba="0.11 0.13 0.17 1.0" />
       </material>
     </visual>
     <collision>
@@ -101,9 +101,9 @@
           filename="package://detroit_arm_description/meshes/shoulder_roll_motor.STL" />
       </geometry>
       <material
-        name="">
+        name="detroit_white">
         <color
-          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+          rgba="0.92 0.94 0.96 1.0" />
       </material>
     </visual>
     <collision>
@@ -167,9 +167,9 @@
           filename="package://detroit_arm_description/meshes/roll_part.STL" />
       </geometry>
       <material
-        name="">
+        name="detroit_graphite">
         <color
-          rgba="0.92156862745098 0.92156862745098 0.92156862745098 1" />
+          rgba="0.15 0.19 0.25 1.0" />
       </material>
     </visual>
     <collision>
@@ -229,9 +229,9 @@
           filename="package://detroit_arm_description/meshes/shoulder_yaw_motor.STL" />
       </geometry>
       <material
-        name="">
+        name="detroit_white">
         <color
-          rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+          rgba="0.92 0.94 0.96 1.0" />
       </material>
     </visual>
     <collision>
@@ -288,9 +288,9 @@
           filename="package://detroit_arm_description/meshes/wrist_roll_motor.STL" />
       </geometry>
       <material
-        name="">
+        name="detroit_graphite">
         <color
-          rgba="0.92156862745098 0.92156862745098 0.92156862745098 1" />
+          rgba="0.15 0.19 0.25 1.0" />
       </material>
     </visual>
     <collision>
@@ -347,9 +347,9 @@
           filename="package://detroit_arm_description/meshes/wrist_pitch_motor.STL" />
       </geometry>
       <material
-        name="">
+        name="detroit_white">
         <color
-          rgba="0.92156862745098 0.92156862745098 0.92156862745098 1" />
+          rgba="0.92 0.94 0.96 1.0" />
       </material>
     </visual>
     <collision>
@@ -426,5 +426,61 @@
   </joint>
   <link
     name="${prefix}tool0" />
+
+  <!-- Gazebo Fortress PBR material overrides (Detroit: Become Human / CyberLife palette) -->
+  <gazebo reference="${prefix}arm_base_link">
+    <visual>
+      <material>
+        <ambient>0.11 0.13 0.17 1.0</ambient>
+        <diffuse>0.11 0.13 0.17 1.0</diffuse>
+        <specular>0.35 0.40 0.48 1.0</specular>
+      </material>
+    </visual>
+  </gazebo>
+  <gazebo reference="${prefix}shoulder_pitch_link">
+    <visual>
+      <material>
+        <ambient>0.85 0.88 0.92 1.0</ambient>
+        <diffuse>0.92 0.94 0.96 1.0</diffuse>
+        <specular>0.45 0.48 0.52 1.0</specular>
+      </material>
+    </visual>
+  </gazebo>
+  <gazebo reference="${prefix}shoulder_yaw_link">
+    <visual>
+      <material>
+        <ambient>0.15 0.19 0.25 1.0</ambient>
+        <diffuse>0.15 0.19 0.25 1.0</diffuse>
+        <specular>0.40 0.45 0.52 1.0</specular>
+      </material>
+    </visual>
+  </gazebo>
+  <gazebo reference="${prefix}shoulder_roll_link">
+    <visual>
+      <material>
+        <ambient>0.85 0.88 0.92 1.0</ambient>
+        <diffuse>0.92 0.94 0.96 1.0</diffuse>
+        <specular>0.45 0.48 0.52 1.0</specular>
+      </material>
+    </visual>
+  </gazebo>
+  <gazebo reference="${prefix}elbow_pitch_link">
+    <visual>
+      <material>
+        <ambient>0.15 0.19 0.25 1.0</ambient>
+        <diffuse>0.15 0.19 0.25 1.0</diffuse>
+        <specular>0.40 0.45 0.52 1.0</specular>
+      </material>
+    </visual>
+  </gazebo>
+  <gazebo reference="${prefix}wrist_roll_link">
+    <visual>
+      <material>
+        <ambient>0.85 0.88 0.92 1.0</ambient>
+        <diffuse>0.92 0.94 0.96 1.0</diffuse>
+        <specular>0.45 0.48 0.52 1.0</specular>
+      </material>
+    </visual>
+  </gazebo>
   </xacro:macro>
 </robot>
