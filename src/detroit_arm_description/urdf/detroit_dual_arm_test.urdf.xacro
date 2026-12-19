@@ -27,7 +27,7 @@
        =================================================================== -->
   <xacro:property name="shoulder_x" value="0.0" />          <!-- Forward offset (+X) -->
   <xacro:property name="shoulder_half_width" value="0.20" /> <!-- Half-width (±Y from center) -->
-  <xacro:property name="shoulder_z" value="0.0" />          <!-- Height (+Z; e.g. 0.45 on real torso) -->
+  <xacro:property name="shoulder_z" value="1.35" />          <!-- Height (+Z; e.g. 0.45 on real torso) -->
 
   <!-- Placeholder root frame (replace with your real torso link later) -->
   <link name="torso_base" />
