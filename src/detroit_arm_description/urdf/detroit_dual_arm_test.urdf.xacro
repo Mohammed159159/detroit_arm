@@ -2,11 +2,15 @@
 <!--
   Dual-arm visual test for detroit_arm_description (REP-199).
 
-  Instantiates a left arm (current single-arm assembly) and a right arm
-  using the same STL files without mirroring. The right arm is mounted
-  on the right side of the torso (negative Y) and uses joint offsets
-  on asymmetric joints (shoulder_yaw, elbow_pitch, wrist_pitch) to
-  achieve a visually correct right-arm orientation.
+  Instantiates a left arm and a right arm mounted symmetrically about a
+  shared `torso_base` root frame. All mount parameters are exposed as
+  <xacro:property> values at the top so shoulder width, height, and forward
+  offset are single-line tweaks when the real torso CAD dimensions are known.
+
+  Both arms reuse the same STL files without mirroring. The right arm uses
+  joint offsets on asymmetric joints (shoulder_yaw, elbow_pitch, wrist_pitch)
+  to achieve a visually correct right-arm orientation; adjust these
+  interactively in the joint_state_publisher_gui sliders.
 
   This is a TEST assembly only - not for production use.
   The single-arm assembly (detroit_arm_assembly.urdf.xacro) remains
@@ -16,41 +20,41 @@
   <xacro:include filename="detroit_arm.urdf.xacro" />
   <xacro:include filename="detroit_gripper.urdf.xacro" />
 
-  <!-- LEFT ARM (current canonical single arm) -->
+  <!-- ===================================================================
+       Adjustable Torso Mount Parameters (meters, relative to torso_base)
+       Update these once the real torso CAD dimensions are finalized.
+       =================================================================== -->
+  <xacro:property name="shoulder_x" value="0.0" />          <!-- Forward offset (+X) -->
+  <xacro:property name="shoulder_half_width" value="0.20" /> <!-- Half-width (±Y from center) -->
+  <xacro:property name="shoulder_z" value="0.0" />          <!-- Height (+Z; e.g. 0.45 on real torso) -->
+
+  <!-- Placeholder root frame (replace with your real torso link later) -->
+  <link name="torso_base" />
+
+  <!-- ===================================================================
+       Left Arm (+Y side in REP-103)
+       =================================================================== -->
   <xacro:detroit_arm prefix="left_" />
   <xacro:detroit_gripper prefix="left_" parent="left_flange">
     <origin xyz="0 0 0" rpy="0 0 0" />
   </xacro:detroit_gripper>
+  <joint name="left_torso_mount_joint" type="fixed">
+    <origin xyz="${shoulder_x} ${shoulder_half_width} ${shoulder_z}" rpy="0 0 0" />
+    <parent link="torso_base" />
+    <child link="left_torso_arm_mount_link" />
+  </joint>
 
-  <!-- RIGHT ARM TEST: mounted on right side (negative Y in torso frame) -->
-  <!-- The arm macro creates its own torso_arm_mount_link and torso_base_joint.
-       We override the mount by adding a fixed joint from the global frame
-       (left_torso_arm_mount_link) to the right arm's mount link. -->
-  <xacro:macro name="detroit_arm_right_mount" params="prefix">
-    <xacro:detroit_arm prefix="${prefix}" />
-    <xacro:detroit_gripper prefix="${prefix}" parent="${prefix}flange">
-      <origin xyz="0 0 0" rpy="0 0 0" />
-    </xacro:detroit_gripper>
-    <!-- Connect right arm's massless root to global frame at right-side mount.
-         Mount position: X=0.0 (same forward), Y=-0.4 (right side, 400mm from center),
-         Z=1.35 (shoulder height approx). Orientation: identity (same as left arm).
-         The arm's local +Y (mounting face normal) will point in torso -Y (right),
-         which is correct for a right arm. The arm extends in +X (forward). -->
-    <joint name="${prefix}torso_mount_joint" type="fixed">
-      <origin xyz="0 -0.40 1.35" rpy="0 0 0" />
-      <parent link="left_torso_arm_mount_link" />
-      <child link="${prefix}torso_arm_mount_link" />
-    </joint>
-  </xacro:macro>
+  <!-- ===================================================================
+       Right Arm (-Y side in REP-103)
+       =================================================================== -->
+  <xacro:detroit_arm prefix="right_" />
+  <xacro:detroit_gripper prefix="right_" parent="right_flange">
+    <origin xyz="0 0 0" rpy="0 0 0" />
+  </xacro:detroit_gripper>
+  <joint name="right_torso_mount_joint" type="fixed">
+    <origin xyz="${shoulder_x} ${-shoulder_half_width} ${shoulder_z}" rpy="0 0 0" />
+    <parent link="torso_base" />
+    <child link="right_torso_arm_mount_link" />
+  </joint>
 
-  <xacro:detroit_arm_right_mount prefix="right_" />
-
-  <!-- Visual test joint offsets for right arm (applied via joint_state_publisher).
-       These are NOT in the URDF - they are test configurations.
-       Asymmetric joints that can be rotated for right-arm visual orientation:
-       - right_shoulder_yaw_joint: ~3.14 rad (flip arm around vertical)
-       - right_elbow_pitch_joint: ~3.14 rad (compensate)
-       - right_wrist_pitch_joint: ~3.14 rad (compensate)
-       The symmetric joints (shoulder_pitch, shoulder_roll, wrist_roll, fingers)
-       should stay at 0 for straight-arm reference. -->
 </robot>
